@@ -44,6 +44,9 @@ note = typer.Typer(help="Manage tenant profile notes.")
 security_controls = typer.Typer(
     help="Manage tenant profile security control device information.",
 )
+security_controls_template = typer.Typer(
+    help="Manage tenant security controls with template files.",
+)
 mfa = typer.Typer(help="Manage tenant profile multifactor authentication information.")
 
 
@@ -51,6 +54,7 @@ network.add_typer(network_template, name="template")
 app.add_typer(contacts, name="contacts")
 app.add_typer(network, name="network")
 app.add_typer(note, name="note")
+security_controls.add_typer(security_controls_template, name="template")
 app.add_typer(security_controls, name="security-controls")
 app.add_typer(mfa, name="mfa")
 
@@ -698,6 +702,188 @@ def network_template_upload(
             continue
 
     results = service.tenant_profiles.query.network_ranges_mtp()
+
+    normalized_results = TaegisTenantProfileResultsNormalizer(
+        raw_results=results,
+        service="tenant_profiles",
+        tenant_id=service.tenant_id,
+        region=service.environment,
+        arguments=arguments,
+    )
+
+    return normalized_results
+
+
+@security_controls_template.command("generate")
+@tracing
+def security_controls_template_generate(
+    filename: Annotated[
+        Path,
+        typer.Option(
+            exists=False,
+            file_okay=True,
+            dir_okay=False,
+            readable=False,
+            writable=True,
+            resolve_path=True,
+            callback=verify_file,
+        ),
+    ] = Path("taegis_security_control_template.xlsx"),
+):
+    """Generate a template file for tenant profiles security controls."""
+    arguments = inspect.currentframe().f_locals
+    input_ = SecurityControlCreateMtpInput(
+        ip="192.0.2.10",
+        details="Example security control",
+        service=SecurityControlServiceMtp.OTHER,
+        source=SecurityControlSourceMtp.INTERNAL,
+    )
+    df = pd.json_normalize([asdict(input_)], max_level=3)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        df = df.applymap(excel_normalize, na_action="ignore")
+
+    df.to_excel(filename, index=False)
+
+    normalized_results = TaegisResultsNormalizer(
+        raw_results=[{"filename": str(filename.resolve())}],
+        service="tenant_profiles",
+        tenant_id="N/A",
+        region="N/A",
+        arguments=arguments,
+    )
+
+    return normalized_results
+
+
+@security_controls_template.command("export")
+@tracing
+def security_controls_template_export(
+    filename: Annotated[
+        Path,
+        typer.Option(
+            exists=False,
+            file_okay=True,
+            dir_okay=False,
+            readable=False,
+            writable=True,
+            resolve_path=True,
+            callback=verify_file,
+        ),
+    ] = Path("taegis_security_control_export.xlsx"),
+    tenant: Annotated[Optional[str], typer.Option()] = None,
+    region: Annotated[Optional[str], typer.Option()] = None,
+):
+    """Export tenant profiles security controls to a file."""
+    arguments = inspect.currentframe().f_locals
+    service = get_service(environment=region, tenant_id=tenant)
+
+    results = service.tenant_profiles.query.security_controls_mtp()
+    df = pd.json_normalize([asdict(result) for result in results], max_level=3)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        df = df.applymap(excel_normalize, na_action="ignore")
+
+    df.to_excel(filename, index=False)
+
+    normalized_results = TaegisResultsNormalizer(
+        raw_results=[{"filename": str(filename.resolve())}],
+        service="tenant_profiles",
+        tenant_id=service.tenant_id,
+        region=service.environment,
+        arguments=arguments,
+    )
+
+    return normalized_results
+
+
+@security_controls_template.command("upload")
+@tracing
+def security_controls_template_upload(
+    filename: Annotated[
+        Path,
+        typer.Option(
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            writable=False,
+            resolve_path=True,
+        ),
+    ] = Path("taegis_security_control_template.xlsx"),
+    tenant: Annotated[Optional[str], typer.Option()] = None,
+    region: Annotated[Optional[str], typer.Option()] = None,
+):
+    """Create/Update Tenant Profile Security Controls.
+
+    Existing security controls are matched on `ip` and `service`.
+    """
+    arguments = inspect.currentframe().f_locals
+    service = get_service(environment=region, tenant_id=tenant)
+
+    try:
+        df = pd.read_excel(filename)
+    except ValueError as exc:
+        log.error(f"{filename.resolve()} is not an Excel file.")
+        raise typer.Exit() from exc
+    except FileNotFoundError as exc:
+        log.error(f"{filename.resolve()} not found.")
+        raise typer.Exit() from exc
+
+    def _value(control):
+        service_ = control.service
+        return service_.value if isinstance(service_, Enum) else service_
+
+    controls = service.tenant_profiles.query.security_controls_mtp()
+    existing = {(c.ip, _value(c)): c.id_ for c in controls}
+
+    created = updated = failed = 0
+
+    for index, row in df.iterrows():
+        try:
+            ip = row["ip"]
+            details = None if pd.isna(row["details"]) else row["details"]
+            control_service = SecurityControlServiceMtp(row["service"])
+            source = SecurityControlSourceMtp(row["source"])
+            id_ = existing.get((ip, control_service.value))
+
+            if id_ is None:
+                service.tenant_profiles.mutation.create_security_control_mtp(
+                    SecurityControlCreateMtpInput(
+                        ip=ip,
+                        details=details,
+                        service=control_service,
+                        source=source,
+                    )
+                )
+                created += 1
+            else:
+                service.tenant_profiles.mutation.update_security_control_mtp(
+                    id_,
+                    SecurityControlUpdateMtpInput(
+                        ip=ip,
+                        details=details,
+                        service=control_service,
+                        source=source,
+                    ),
+                )
+                updated += 1
+        except ValueError as exc:
+            log.error(
+                f"Row {index + 2}: {exc}.  Use service in "
+                f"{[i.value for i in SecurityControlServiceMtp]} and source in "
+                f"{[i.value for i in SecurityControlSourceMtp]}."
+            )
+            failed += 1
+        except Exception as exc:
+            log.error(f"Row {index + 2}: {exc}")
+            failed += 1
+
+    log.info(f"Security controls created: {created}, updated: {updated}, failed: {failed}")
+
+    results = service.tenant_profiles.query.security_controls_mtp()
 
     normalized_results = TaegisTenantProfileResultsNormalizer(
         raw_results=results,
