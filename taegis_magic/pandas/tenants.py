@@ -179,7 +179,7 @@ def lookup_tenants(
     if [
         column
         for column in df.columns
-        if column.startswith("tenant.") and column != "tenant.id"
+        if column.startswith("tenant.") and column not in ("tenant.id", "tenant.id_")
     ]:
         log.debug("Tenant columns already exist in DataFrame.")
         return df
@@ -220,11 +220,13 @@ def lookup_tenants(
         [asdict(tenant) for result in results for tenant in result.results or []]
     ).add_prefix("tenant.")
 
+    tenants_df_id = get_tenant_id_column(tenants_df)
+
     return pd.merge(
         df,
         tenants_df,
         left_on=tenant_id_column,
-        right_on="tenant.id",
+        right_on=tenants_df_id,
         how="left",
         suffixes=(None, ".lookup_tenants"),
     )
