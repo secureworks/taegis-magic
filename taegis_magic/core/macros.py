@@ -5,15 +5,15 @@ using the tenantsv4 API, with macro definitions stored in a YAML resource.
 """
 
 import logging
+from collections.abc import Sequence
 from importlib.resources import files
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import yaml
 from taegis_sdk_python.config import get_config
 from taegis_sdk_python.services.tenants4.types import (
     SubscriptionMatcher,
-    TenantLabelMatcher,
     TenantsQuery,
 )
 
@@ -27,7 +27,7 @@ DEFAULT_MACROS_RESOURCE = files("taegis_magic.resources").joinpath(
 )
 
 
-def _get_custom_macros_path() -> Optional[Path]:
+def _get_custom_macros_path() -> Path | None:
     """Return a custom macros path from config, if set and valid."""
     config = get_config()
 
@@ -45,7 +45,7 @@ def _get_custom_macros_path() -> Optional[Path]:
     return None
 
 
-def load_macros(path: Optional[Path] = None) -> Dict[str, Any]:
+def load_macros(path: Path | None = None) -> dict[str, Any]:
     """Load macro definitions from a YAML file.
 
     Parameters
@@ -78,7 +78,7 @@ def load_macros(path: Optional[Path] = None) -> Dict[str, Any]:
     return data.get("macros", {})
 
 
-def _build_tenants_queries(macro_def: Dict[str, Any]) -> List[TenantsQuery]:
+def _build_tenants_queries(macro_def: dict[str, Any]) -> list[TenantsQuery]:
     """Translate a user-friendly macro definition into TenantsQuery objects.
 
     The YAML format uses simple keys like ``services`` and ``labels``
@@ -88,7 +88,7 @@ def _build_tenants_queries(macro_def: Dict[str, Any]) -> List[TenantsQuery]:
     match), multiple services are split into separate queries that are
     executed independently and their results unioned (OR semantics).
     """
-    base_kwargs: Dict[str, Any] = {}
+    base_kwargs: dict[str, Any] = {}
 
     services = macro_def.get("services")
     if not services:
@@ -107,7 +107,7 @@ def _build_tenants_queries(macro_def: Dict[str, Any]) -> List[TenantsQuery]:
 def _fetch_tenant_ids_single(
     service,
     query: TenantsQuery,
-) -> List[str]:
+) -> list[str]:
     """Execute a single tenantsv4 query with pagination.
 
     TenantsQuery is a frozen dataclass, so pagination creates
@@ -115,7 +115,7 @@ def _fetch_tenant_ids_single(
     """
     from dataclasses import replace
 
-    tenant_ids: List[str] = []
+    tenant_ids: list[str] = []
 
     result = service.tenants4.query.tenants(tenants_query=query)
     tenant_ids.extend(t.id for t in (result.tenants or []))
@@ -129,9 +129,9 @@ def _fetch_tenant_ids_single(
 
 
 def _fetch_tenant_ids(
-    queries: List[TenantsQuery],
-    region: Optional[str] = None,
-) -> List[str]:
+    queries: list[TenantsQuery],
+    region: str | None = None,
+) -> list[str]:
     """Execute tenantsv4 queries and return all matching tenant IDs.
 
     Multiple queries are executed independently and results are
@@ -153,9 +153,9 @@ def _fetch_tenant_ids(
 
 
 def resolve_tenants(
-    tenant: Optional[str],
-    region: Optional[str] = None,
-) -> List[Optional[str]]:
+    tenant: str | None,
+    region: str | None = None,
+) -> Sequence[str | None]:
     """Resolve a tenant value, expanding macros if present.
 
     Parameters
@@ -188,7 +188,7 @@ def resolve_tenants(
     if macro_name not in macros:
         available = ", ".join(f"@{m}" for m in macros) or "(none defined)"
         raise ValueError(
-            f"Unknown tenant macro '@{macro_name}'. " f"Available macros: {available}"
+            f"Unknown tenant macro '@{macro_name}'. Available macros: {available}"
         )
 
     macro_def = macros[macro_name]

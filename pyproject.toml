@@ -8,14 +8,12 @@ dynamic = ["version"]
 description = "Taegis IPython Magics"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [{ name = "Micah Pegman", email = "sdks@secureworks.com" }]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -68,3 +66,28 @@ packages = ["taegis_magic"]
 
 [tool.hatch.build]
 artifacts = ["taegis_magic/resources/*.yaml"]
+
+[tool.tox]
+requires = ["tox<=4.65.0"]
+env_list = ["3.15", "3.14", "3.13", "3.12", "3.11"]
+
+[tool.tox.env_run_base]
+description = "Run test under {base_python}"
+commands = [["pytest", "--basetemp={env_tmp_dir}", { replace = "posargs", default = ["tests"], extend = true }]]
+
+[tool.tox.env.type]
+description = "run type check on code base"
+deps = ["ty==1.2.0"]
+commands = [["ty", "taegis_magic"], ["ty", "tests"]]
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["*.ipynb"]
+
+[tool.ty.rules]
+# SDK dataclasses are subclassed with dataclass_json; ty doesn't model these.
+incompatible-attribute-override = "ignore"
+subclass-of-dataclass-with-order = "ignore"
+
+[tool.ty.src]
+exclude = ["**/*.ipynb"]

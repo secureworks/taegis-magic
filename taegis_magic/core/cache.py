@@ -6,11 +6,10 @@ import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import compress_pickle
 import nbformat
-import pandas as pd
 from IPython.display import display, update_display
 
 from taegis_magic.commands.alerts import AlertsResultsNormalizer
@@ -23,7 +22,7 @@ CACHE_KIND_VARIABLE = "variable"
 PREVIEW_MAX_LENGTH = 80
 
 # Variable-cache entries dumped in this kernel session: hash -> name.
-_session_dumps: Dict[str, str] = {}
+_session_dumps: dict[str, str] = {}
 DUMP_COMMAND_PATTERN = re.compile(
     r"^\s*%{1,2}taegis\b.*\bnotebook\s+cache\s+dump\b", re.MULTILINE
 )
@@ -63,7 +62,7 @@ def decode_base64_obj_as_pickle(b64_string: str) -> TaegisResultsNormalizer:
     return compress_pickle.loads(base64.b64decode(b64_string), compression="lzma")
 
 
-def read_notebook(path: Union[str, Path]) -> nbformat.NotebookNode:
+def read_notebook(path: str | Path) -> nbformat.NotebookNode:
     """Parse `.ipynb` file into `NotebookNode` object.
 
     Parameters
@@ -80,14 +79,14 @@ def read_notebook(path: Union[str, Path]) -> nbformat.NotebookNode:
         path = Path(path).resolve()
 
     if not path.exists():
-        raise EnvironmentError(f"{str(path)} does not exist...")
+        raise OSError(f"{path!s} does not exist...")
 
     return nbformat.reads(
         path.read_text(encoding="utf-8"), as_version=nbformat.current_nbformat
     )
 
 
-def get_cache_list(path: Union[str, Path]) -> List[Tuple[str, str]]:
+def get_cache_list(path: str | Path) -> list[tuple[str, str]]:
     """Get a list of cached object in a notebook.
 
     Parameters
@@ -113,8 +112,8 @@ def get_cache_list(path: Union[str, Path]) -> List[Tuple[str, str]]:
 
 
 def get_cache_item(
-    path: Union[str, Path], name: str, cache_source_hash: str
-) -> Dict[str, Any]:
+    path: str | Path, name: str, cache_source_hash: str
+) -> dict[str, Any]:
     """Get named object from cache.
 
     Parameters
@@ -130,7 +129,7 @@ def get_cache_item(
         Cached object.
     """
     if name not in [item[0] for item in get_cache_list(path)]:
-        log.info(f"{name} not found in {str(path)} cache...")
+        log.info(f"{name} not found in {path!s} cache...")
         return {}
 
     nb = read_notebook(path)
@@ -148,13 +147,13 @@ def get_cache_item(
             )
         )
     except Exception as e:
-        log.exception(f"Error searching cache::{type(e).__name__}: {e}...")
+        log.exception(f"Error searching cache::{type(e).__name__}...")
         cache = {}
 
     return cache
 
 
-def get_cached_objects(path: Union[str, Path]) -> List[TaegisResultsNormalizer]:
+def get_cached_objects(path: str | Path) -> list[TaegisResultsNormalizer]:
     """Get a list of all cached objects in a notebook.
 
     Parameters
@@ -178,7 +177,7 @@ def get_cached_objects(path: Union[str, Path]) -> List[TaegisResultsNormalizer]:
     ]
 
 
-def notebook_contains_cached_results(path: Union[str, Path]) -> bool:
+def notebook_contains_cached_results(path: str | Path) -> bool:
     """Check if a notebook contains all null queries.
 
     Parameters
@@ -202,21 +201,14 @@ def notebook_contains_cached_results(path: Union[str, Path]) -> bool:
             if notebook_is_null(notebook)
         ]
     """
-    if (
+    return (
         sum(
-            [
-                obj.results_returned
-                for obj in get_cached_objects(path)
-                if isinstance(
-                    obj, (AlertsResultsNormalizer, TaegisEventQueryNormalizer)
-                )
-            ]
+            obj.results_returned
+            for obj in get_cached_objects(path)
+            if isinstance(obj, (AlertsResultsNormalizer, TaegisEventQueryNormalizer))
         )
         == 0
-    ):
-        return True
-
-    return False
+    )
 
 
 def display_cache(name: str, cache_digest: str, data: Any):
@@ -280,7 +272,7 @@ def display_variable_cache(name: str, cache_digest: str, data: Any):
     _session_dumps[cache_digest] = name
 
 
-def get_session_variable_cache_hashes(name: Optional[str] = None) -> List[str]:
+def get_session_variable_cache_hashes(name: str | None = None) -> list[str]:
     """Get hashes of variable-cache entries dumped in this kernel session.
 
     Parameters
@@ -300,7 +292,7 @@ def get_session_variable_cache_hashes(name: Optional[str] = None) -> List[str]:
     ]
 
 
-def clear_live_variable_cache_outputs(cache_digests: List[str]):
+def clear_live_variable_cache_outputs(cache_digests: list[str]):
     """Clear variable-cache outputs from the running notebook by display id.
 
     Replaces each output's data and metadata with empty values, so the open
@@ -326,7 +318,7 @@ def clear_live_variable_cache_outputs(cache_digests: List[str]):
         _session_dumps.pop(cache_digest, None)
 
 
-def _variable_cache_outputs(nb: nbformat.NotebookNode) -> List[Dict[str, Any]]:
+def _variable_cache_outputs(nb: nbformat.NotebookNode) -> list[dict[str, Any]]:
     return [
         output.get("metadata", {}) or {}
         for cell in (nb.cells or [])
@@ -335,7 +327,7 @@ def _variable_cache_outputs(nb: nbformat.NotebookNode) -> List[Dict[str, Any]]:
     ]
 
 
-def get_variable_cache_list(path: Union[str, Path]) -> List[Tuple[str, str]]:
+def get_variable_cache_list(path: str | Path) -> list[tuple[str, str]]:
     """Get (name, hash) for each variable-cache entry in a notebook.
 
     Parameters
@@ -354,7 +346,7 @@ def get_variable_cache_list(path: Union[str, Path]) -> List[Tuple[str, str]]:
     ]
 
 
-def get_variable_cache_item(path: Union[str, Path], name: str) -> Dict[str, Any]:
+def get_variable_cache_item(path: str | Path, name: str) -> dict[str, Any]:
     """Get the most recent variable-cache entry for a name.
 
     Parameters
@@ -387,9 +379,7 @@ def _truncate(text: str, max_length: int = PREVIEW_MAX_LENGTH) -> str:
     return text
 
 
-def get_variable_cache_preview(
-    path: Union[str, Path], name: str
-) -> Optional[Tuple[str, str]]:
+def get_variable_cache_preview(path: str | Path, name: str) -> tuple[str, str] | None:
     """Get the recorded type and a truncated value preview for a cached variable.
 
     Parameters
@@ -417,22 +407,22 @@ def get_variable_cache_preview(
     return item.get("type", ""), _truncate(preview)
 
 
-def _is_variable_cache_output(output: Dict[str, Any]) -> bool:
+def _is_variable_cache_output(output: dict[str, Any]) -> bool:
     return (output.get("metadata", {}) or {}).get("kind") == CACHE_KIND_VARIABLE
 
 
-def _is_query_cache_output(output: Dict[str, Any]) -> bool:
+def _is_query_cache_output(output: dict[str, Any]) -> bool:
     metadata = output.get("metadata", {}) or {}
     return "data" in metadata and metadata.get("kind") != CACHE_KIND_VARIABLE
 
 
-def _is_cache_dump_cell(cell: Dict[str, Any]) -> bool:
+def _is_cache_dump_cell(cell: dict[str, Any]) -> bool:
     return bool(DUMP_COMMAND_PATTERN.search(cell.get("source", "") or "")) or any(
         _is_variable_cache_output(output) for output in cell.get("outputs", []) or []
     )
 
 
-def delete_variable_cache_entry(path: Union[str, Path], name: str) -> List[str]:
+def delete_variable_cache_entry(path: str | Path, name: str) -> list[str]:
     """Remove all variable-cache entries for a name from the notebook file on disk.
 
     Parameters
@@ -451,7 +441,7 @@ def delete_variable_cache_entry(path: Union[str, Path], name: str) -> List[str]:
         path = Path(path).resolve()
 
     nb = read_notebook(path)
-    removed: List[str] = []
+    removed: list[str] = []
 
     for cell in nb.cells or []:
         if "outputs" not in cell:
@@ -476,12 +466,12 @@ def delete_variable_cache_entry(path: Union[str, Path], name: str) -> List[str]:
 class VariableCacheClear:
     """Outcome of clearing the variable cache from a notebook file."""
 
-    removed_hashes: List[str] = field(default_factory=list)
+    removed_hashes: list[str] = field(default_factory=list)
     cleared_cells: int = 0
     other_outputs_removed: int = 0
 
 
-def clear_variable_cache(path: Union[str, Path]) -> VariableCacheClear:
+def clear_variable_cache(path: str | Path) -> VariableCacheClear:
     """Remove every variable-cache entry and clear the output of cache dump cells.
 
     A cache dump cell is any cell holding a variable-cache entry or running

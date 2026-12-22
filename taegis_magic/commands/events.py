@@ -1,20 +1,11 @@
 """Taegis Magic events commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any
 
 import typer
 from dataclasses_json import dataclass_json
-from taegis_magic.commands.configure import QUERIES_SECTION
-from taegis_magic.commands.utils.investigations import insert_search_query
-from taegis_magic.commands.utils.nl_queries import insert_nl_search_query
-from taegis_magic.core.log import tracing
-from taegis_magic.core.normalizer import TaegisResults, TaegisResultsNormalizer
-from taegis_magic.core.service import get_service
-from typing_extensions import Annotated
-
 from taegis_sdk_python.config import get_config
 from taegis_sdk_python.services.events.types import (
     Event,
@@ -27,7 +18,14 @@ from taegis_sdk_python.services.sharelinks.types import (
     ExtraParamCreateInput,
     ShareLinkCreateInput,
 )
-from taegis_sdk_python.commons import events_search
+
+from taegis_magic.commands.configure import QUERIES_SECTION
+from taegis_magic.commands.utils.investigations import insert_search_query
+from taegis_magic.commands.utils.nl_queries import insert_nl_search_query
+from taegis_magic.core.log import tracing
+from taegis_magic.core.normalizer import TaegisResults, TaegisResultsNormalizer
+from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -44,10 +42,10 @@ app = typer.Typer(help="Taegis Events Commands.")
 class TaegisEventNormalizer(TaegisResultsNormalizer):
     """Taegis Events Normalizer."""
 
-    raw_results: List[Event] = field(default_factory=list)
+    raw_results: list[Event] = field(default_factory=list)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results from event by ids query.
 
         Returns
@@ -63,7 +61,7 @@ class TaegisEventNormalizer(TaegisResultsNormalizer):
 class TaegisEventQueryNormalizer(TaegisResultsNormalizer):
     """Taegis Event Query Result Normalizer."""
 
-    raw_results: List[EventQueryResults] = field(default_factory=list)
+    raw_results: list[EventQueryResults] = field(default_factory=list)
     query: str = ""
     is_saved: bool = False
     _query_id = None
@@ -76,7 +74,7 @@ class TaegisEventQueryNormalizer(TaegisResultsNormalizer):
         )  # pragma: no test
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results from Taegis event query.
 
         Returns
@@ -106,7 +104,9 @@ class TaegisEventQueryNormalizer(TaegisResultsNormalizer):
         str
             Command result status.
         """
-        return self.raw_results[0].result.status if self.raw_results else "Error"
+        if self.raw_results and self.raw_results[0].result:
+            return self.raw_results[0].result.status or "Error"
+        return "Error"
 
     @property
     def total_results(self) -> int:
@@ -134,7 +134,7 @@ class TaegisEventQueryNormalizer(TaegisResultsNormalizer):
         return len(self.results)
 
     @property
-    def query_identifier(self) -> str:
+    def query_identifier(self) -> str | None:
         """Generate a query identifier for Taegis XDR QL Event queries.
 
         Returns
@@ -191,18 +191,20 @@ class TaegisEventQueryNormalizer(TaegisResultsNormalizer):
         )
 
         self._shareable_url = (
-            f'{service.core.sync_url.replace("api.", "")}/share/{result.id_}'
+            f"{service.core.sync_url.replace('api.', '')}/share/{result.id_}"
         )
         return self._shareable_url
 
 
-def get_next_page(events_results: List[EventQueryResults]) -> Optional[str]:
+def get_next_page(events_results: list[EventQueryResults]) -> str | None:
     """Retrieve events next page indicator."""
     try:
         # the next page could be found in any of the result pages,
         # but we cannot garuntee which result it will be found in
         return next(
-            iter({result.next_ for result in events_results if result.next_ is not None})
+            iter(
+                {result.next_ for result in events_results if result.next_ is not None}
+            )
         )
     except StopIteration:
         return None
@@ -211,9 +213,9 @@ def get_next_page(events_results: List[EventQueryResults]) -> Optional[str]:
 @app.command()
 @tracing
 def search(
-    cell: Optional[str] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    cell: str | None = None,
+    tenant: str | None = None,
+    region: str | None = None,
     save: bool = False,
     track: Annotated[bool, typer.Option()] = CONFIG[QUERIES_SECTION].getboolean(
         "track",
@@ -257,11 +259,12 @@ def search(
         insert_nl_search_query(database, cell, llm_results)
 
         cell = llm_results.ql
-    
+
     result = service.events.subscription.event_query(
         query=cell,
         options=options,
-        metadata={"callerName": CONFIG[QUERIES_SECTION].get(
+        metadata={
+            "callerName": CONFIG[QUERIES_SECTION].get(
                 "callername", fallback="Taegis Magic"
             ),
             "querySource": CONFIG[QUERIES_SECTION].get(
@@ -303,12 +306,12 @@ def search(
 @app.command()
 @tracing
 def events(
-    resource_id: Annotated[Optional[List[str]], typer.Option()] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    resource_id: Annotated[list[str] | None, typer.Option()] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Get events by resource id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.events.query.events(ids=resource_id)
@@ -328,8 +331,8 @@ def events(
 @tracing
 def schema(
     type_: Annotated[RuleEventType, typer.Option("--type", help="Event Schema Type")],
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant ID")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant ID")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region")] = None,
 ):
     """Query Event Schema fields."""
 

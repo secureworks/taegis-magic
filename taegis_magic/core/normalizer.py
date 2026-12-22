@@ -1,8 +1,9 @@
 """Taegis Base Normalizer."""
 
 import logging
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Union
+from typing import Any
 
 import jinja2
 import pandas as pd
@@ -20,10 +21,10 @@ class TaegisResultsNormalizer:
     """Taegis Results normalizer."""
 
     service: str
-    tenant_id: str
-    region: str
-    raw_results: List[Dict[str, Any]] = field(default_factory=list)
-    arguments: Dict[str, Any] = field(default_factory=dict)
+    tenant_id: str | None
+    region: str | None
+    raw_results: Any = field(default_factory=list)
+    arguments: dict[str, Any] = field(default_factory=dict)
 
     @property
     def normalizer(self) -> str:
@@ -31,7 +32,7 @@ class TaegisResultsNormalizer:
         return str(self.__class__.__name__)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results."""
         return self.raw_results
 
@@ -53,7 +54,7 @@ class TaegisResultsNormalizer:
         """Setup Jinja templating for markdown representation."""
         # template_name = "xdr_search_results.md.jinja"
 
-        def validate_int(value: int) -> Union[int, str]:
+        def validate_int(value: int) -> int | str:
             """Validate normalizer integer values.
 
             Parameters
@@ -99,7 +100,7 @@ class TaegisResult(TaegisResultsNormalizer):
 class TaegisResults(TaegisResultsNormalizer):
     """Generic multiple results normalizer."""
 
-    raw_results: List[Any] = field(default_factory=list)
+    raw_results: list[Any] = field(default_factory=list)
 
     @property
     def results(self):
@@ -110,7 +111,7 @@ log = logging.getLogger(__name__)
 
 
 def merge_normalizer_results(
-    results: List[TaegisResultsNormalizer],
+    results: Sequence[TaegisResultsNormalizer],
 ) -> TaegisResultsNormalizer:
     """Merge multiple normalizer results from a multi-tenant macro execution.
 
@@ -137,12 +138,12 @@ def merge_normalizer_results(
     if len(results) == 1:
         return results[0]
 
-    merged_raw: List[Dict[str, Any]] = []
-    tenant_ids: List[str] = []
+    merged_raw: list[dict[str, Any]] = []
+    tenant_ids: list[str] = []
 
     for normalizer in results:
         tid = normalizer.tenant_id
-        tenant_ids.append(tid)
+        tenant_ids.append(str(tid))
         for record in normalizer.results:
             tagged = dict(record)
             tagged["_macro_tenant_id"] = tid

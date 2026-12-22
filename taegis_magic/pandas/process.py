@@ -1,6 +1,6 @@
 import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Callable, Mapping, Optional
 
 import pandas as pd
 from jinja2 import Environment, PackageLoader
@@ -67,7 +67,7 @@ class NetflowCorrelationId:
 
     def __str__(self):
         # PID can be in the form of `pid` only OR `pid:timewindow`
-        return f"(host_id='{self.host_id}' AND ((processcorrelationid.pid='{self.pid+':'+self.time_window}') OR (processcorrelationid.pid='{self.pid}' AND processcorrelationid.timewindow='{self.time_window}'))) "
+        return f"(host_id='{self.host_id}' AND ((processcorrelationid.pid='{self.pid + ':' + self.time_window}') OR (processcorrelationid.pid='{self.pid}' AND processcorrelationid.timewindow='{self.time_window}'))) "
 
 
 @dataclass
@@ -83,8 +83,8 @@ def process_correlate_netflow(
     *,
     region: str,
     tenant_id: str,
-    process_column: Optional[str] = "process_correlation_id",
-    earliest: Optional[str] = "1d",
+    process_column: str | None = "process_correlation_id",
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Correlate process data with netflow data. Effectively does a left join between process and netflow table based on process_correlation_id. Function first
     does a SELECT * from netflow table where process_correlation_id is equal to the process_correlation_id values in input DataFrame, then merges those results
@@ -108,8 +108,8 @@ def process_correlate_http(
     *,
     region: str,
     tenant_id: str,
-    process_column: Optional[str] = "process_correlation_id",
-    earliest: Optional[str] = "1d",
+    process_column: str | None = "process_correlation_id",
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Correlate process data with http data. Effectively does a left join between process and http table based on process_correlation_id. Function first
     does a SELECT * from http table where process_correlation_id is equal to the process_correlation_id values in input DataFrame, then merges those results
@@ -124,8 +124,8 @@ def process_correlate_auth(
     *,
     region: str,
     tenant_id: str,
-    process_column: Optional[str] = "process_correlation_id",
-    earliest: Optional[str] = "1d",
+    process_column: str | None = "process_correlation_id",
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Correlate process data with auth data. Effectively does a left join between process and auth table based on process_correlation_id. Function first
     does a SELECT * from auth table where process_correlation_id is equal to the process_correlation_id values in input DataFrame, then merges those results
@@ -140,8 +140,8 @@ def process_pivot_netflow(
     *,
     region: str,
     tenant_id: str,
-    pivot_map: Optional[Mapping[str, str]] = None,
-    earliest: Optional[str] = "1d",
+    pivot_map: Mapping[str, str] | None = None,
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Pivot aggregate process data into non-aggregate netflow event rows."""
 
@@ -162,8 +162,8 @@ def process_pivot_http(
     *,
     region: str,
     tenant_id: str,
-    pivot_map: Optional[Mapping[str, str]] = None,
-    earliest: Optional[str] = "1d",
+    pivot_map: Mapping[str, str] | None = None,
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Pivot aggregate process data into non-aggregate http event rows."""
 
@@ -184,8 +184,8 @@ def process_pivot_auth(
     *,
     region: str,
     tenant_id: str,
-    pivot_map: Optional[Mapping[str, str]] = None,
-    earliest: Optional[str] = "1d",
+    pivot_map: Mapping[str, str] | None = None,
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Pivot aggregate process data into non-aggregate http event rows."""
 
@@ -206,8 +206,8 @@ def process_pivot_detectionfinding(
     *,
     region: str,
     tenant_id: str,
-    pivot_map: Optional[Mapping[str, str]] = None,
-    earliest: Optional[str] = "1d",
+    pivot_map: Mapping[str, str] | None = None,
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Pivot aggregate process data into non-aggregate detectionfinding event rows."""
 
@@ -228,9 +228,9 @@ def _execute_pivot_subqueries(
     unique_sub_queries: list[str],
     query_template: str,
     table: str,
-    region: str,
-    tenant_id: str,
-    earliest: str,
+    region: str | None,
+    tenant_id: str | None,
+    earliest: str | None,
 ) -> pd.DataFrame:
     """Helper function to execute queries for pivot functions"""
 
@@ -246,10 +246,9 @@ def _execute_pivot_subqueries(
     results = []
 
     for chunk in chunk_list(unique_sub_queries, 100):
-
         query = template.render(table=table, filters=chunk, earliest=f"-{earliest}")
 
-        log.trace(query)
+        log.trace(query)  # ty: ignore[missing-attribute]
 
         try:
             query_result = service.events.subscription.event_query(
@@ -261,7 +260,7 @@ def _execute_pivot_subqueries(
                     ),
                 },
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.error(
                 f"Encountered error when trying to execute query {query}. Error is {e}"
             )
@@ -290,12 +289,12 @@ def _execute_pivot_subqueries(
 
 def _process_pivot_base_func(
     df: pd.DataFrame,
-    region: str,
-    tenant_id: str,
+    region: str | None,
+    tenant_id: str | None,
     query_template: str,
     table: str,
     pivot_columns: list[str],
-    earliest: str,
+    earliest: str | None,
 ) -> pd.DataFrame:
     """Base function template for process pivot functions.
 
@@ -413,13 +412,13 @@ def _process_pivot_base_func(
 
 def _process_pivot_with_map(
     df: pd.DataFrame,
-    region: str,
-    tenant_id: str,
+    region: str | None,
+    tenant_id: str | None,
     query_template: str,
     table: str,
     pivot_columns: list[str],
-    pivot_map: Optional[Mapping[str, str]],
-    earliest: str,
+    pivot_map: Mapping[str, str] | None,
+    earliest: str | None,
 ) -> pd.DataFrame:
     """Works similarly to `_process_pivot_base_func`, but optional `pivot_map` contains keys that are column names in the input
     DataFrame and the corresponding values are column names in the table to pivot to. Therefore, the pivot_map remaps DataFrame
@@ -567,7 +566,7 @@ def _create_netflow_correlation_ids(chunk: list[str]) -> list[NetflowCorrelation
     list[NetflowCorrelationId]
         List of NetflowCorrelationId objects.
     """
-    return list(map(lambda pid: NetflowCorrelationId(*pid.split(":")), chunk))
+    return [NetflowCorrelationId(*pid.split(":")) for pid in chunk]
 
 
 def _create_base_correlation_ids(chunk: list[str]) -> list[BaseCorrelationId]:
@@ -583,7 +582,7 @@ def _create_base_correlation_ids(chunk: list[str]) -> list[BaseCorrelationId]:
     list[BaseCorrelationID]
         List of BaseCorrelationID objects.
     """
-    return list(map(lambda pid: BaseCorrelationId(pid), chunk))
+    return [BaseCorrelationId(pid) for pid in chunk]
 
 
 def _process_correlate_netflow_helper(
@@ -623,10 +622,10 @@ def _process_correlate_base(
     region: str,
     tenant_id: str,
     target_table: str,
-    process_column: Optional[str] = "process_correlation_id",
-    correlation_id_func: Optional[Callable[[list[str]], list]] = None,
-    table_df_post_process_func: Optional[Callable[[pd.DataFrame], pd.DataFrame]] = None,
-    earliest: Optional[str] = "1d",
+    process_column: str | None = "process_correlation_id",
+    correlation_id_func: Callable[[list[str]], list] | None = None,
+    table_df_post_process_func: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
+    earliest: str | None = "1d",
 ) -> pd.DataFrame:
     """Correlate process data with data from the target_table.
 
@@ -730,7 +729,6 @@ def _process_correlate_base(
     # Retrieve target_table data that correlates with process data in batches.
     template = jinja_env.get_template(PROCESS_PIPE_TEMPLATE)
     for chunk in chunk_list(pids, 40):
-
         table_pids = (
             correlation_id_func(chunk)
             if correlation_id_func
@@ -741,7 +739,7 @@ def _process_correlate_base(
             table=target_table, filters=table_pids, earliest=f"-{earliest}"
         )
 
-        log.trace(query)
+        log.trace(query)  # ty: ignore[missing-attribute]
 
         query_result = service.events.subscription.event_query(
             query=query,

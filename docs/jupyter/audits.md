@@ -21,9 +21,11 @@ from taegis_magic.pandas.audits import get_diffs
 ```python
 investigation_update_diffs = investigation_audits.pipe(get_diffs)
 
-investigation_update_diffs[[
-    column
-    for column in investigation_update_diffs.columns
-    if column.startswith("taegis_magic.diff.")
-]]
+investigation_update_diffs[
+    [
+        column
+        for column in investigation_update_diffs.columns
+        if column.startswith("taegis_magic.diff.")
+    ]
+]
 ```

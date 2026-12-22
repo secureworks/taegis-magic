@@ -1,7 +1,7 @@
 """Taegis Magic Sharelinks Commands."""
 
 import logging
-from typing import Optional
+from typing import Annotated
 from urllib.parse import urlparse
 
 import typer
@@ -9,7 +9,6 @@ from taegis_sdk_python import GraphQLNoRowsInResultSetError
 from taegis_sdk_python.services.alerts.types import GetByIDRequestInput
 from taegis_sdk_python.services.investigations2.types import InvestigationV2Arguments
 from taegis_sdk_python.services.rules.types import Rule
-from typing_extensions import Annotated
 
 from taegis_magic.commands.alerts import AlertsResultsNormalizer
 from taegis_magic.commands.events import TaegisEventNormalizer
@@ -28,8 +27,8 @@ log = logging.getLogger(__name__)
 @tracing
 def unfurl(
     id_: Annotated[str, typer.Option("--id", help="Taegis Sharelink URL or UUID")],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ) -> TaegisResultsNormalizer:
     """Unpack sharelink urls and uuids.  Returns underlying datastructure results."""
     if "/share/" in id_:
@@ -58,7 +57,7 @@ def unfurl(
             },
         )
         normalized_results._shareable_url = (
-            f'{service.core.sync_url.replace("api.", "")}/share/{id_}'
+            f"{service.core.sync_url.replace('api.', '')}/share/{id_}"
         )
     elif results.link_type == "eventId":
         with service(tenant_id=results.tenant_id):
@@ -77,7 +76,7 @@ def unfurl(
     elif results.link_type == "investigationId":
         with service(tenant_id=results.tenant_id):
             unfurl_results = service.investigations2.query.investigation_v2(
-                InvestigationV2Arguments(id=results.link_ref)
+                InvestigationV2Arguments(id_=results.link_ref)
             )
             normalized_results = InvestigationsCreatedResultsNormalizer(
                 raw_results=unfurl_results,

@@ -59,11 +59,7 @@ def get_diffs(df: pd.DataFrame) -> pd.DataFrame:
                 after_state,
             )
         )
-        return [
-            item
-            for item in diff
-            if item.startswith("-") or item.startswith("+") or item.startswith("?")
-        ]
+        return [item for item in diff if item.startswith(("-", "+", "?"))]
 
     before_state_columns = {
         column.replace("before_state.", "")

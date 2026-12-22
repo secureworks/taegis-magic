@@ -2,7 +2,6 @@
 
 import logging
 from dataclasses import asdict
-from typing import Optional
 
 import pandas as pd
 from taegis_sdk_python.services.context_summarizer.types import (
@@ -21,7 +20,7 @@ def get_command_line_explanation(
     *,
     region: str,
     tenant_id: str,
-    event_id_column: Optional[str] = "resource_id",
+    event_id_column: str | None = "resource_id",
 ) -> pd.DataFrame:
     """
     Takes in a DataFrame where a column (the event_id_column) contains event_ids. This function will then send those event_ids
@@ -55,19 +54,25 @@ def get_command_line_explanation(
     if event_id_column not in df:
         log.warning(f"{event_id_column} not found in dataframe")
 
-        if f'event_data.{event_id_column}' in df:
-            log.info(f"Found '{event_id_column}' column with 'event_data.' prefix. Using that column for event IDs.")
-            event_id_column = f'event_data.{event_id_column}'
+        if f"event_data.{event_id_column}" in df:
+            log.info(
+                f"Found '{event_id_column}' column with 'event_data.' prefix. Using that column for event IDs."
+            )
+            event_id_column = f"event_data.{event_id_column}"
         else:
             return pd.DataFrame()
 
     service = get_service(environment=region, tenant_id=tenant_id)
     event_ids = [
-        event_id for event_id in df[event_id_column].tolist() if event_id.startswith("event://priv:scwx.process:")
+        event_id
+        for event_id in df[event_id_column].tolist()
+        if event_id.startswith("event://priv:scwx.process:")
     ]
-    
+
     if not event_ids:
-        log.error(f"No valid event IDs found in column '{event_id_column}'. Ensure that the column contains valid event IDs starting with 'event://priv:scwx.process:'.")
+        log.error(
+            f"No valid event IDs found in column '{event_id_column}'. Ensure that the column contains valid event IDs starting with 'event://priv:scwx.process:'."
+        )
         return pd.DataFrame()
 
     explanation_input = CommandLineExplanationInput(events=event_ids)
@@ -77,15 +82,24 @@ def get_command_line_explanation(
     )
 
     if not explanations:
-        log.warning("No explanations were returned from the service. Please check if the event IDs are valid and if the service is functioning correctly.")
+        log.warning(
+            "No explanations were returned from the service. Please check if the event IDs are valid and if the service is functioning correctly."
+        )
         return pd.DataFrame()
 
-    explanations_df = to_dataframe([asdict(explanation) for explanation in explanations])
+    explanations_df = to_dataframe(
+        [asdict(explanation) for explanation in explanations]
+    )
 
     explanations_df.replace("", pd.NA, inplace=True)
 
-    if 'event' not in explanations_df.columns or 'explanation' not in explanations_df.columns:
-        log.error("The expected columns 'event' and 'explanation' were not found in the explanations DataFrame. Please check the service response and ensure it returns the correct data.")
+    if (
+        "event" not in explanations_df.columns
+        or "explanation" not in explanations_df.columns
+    ):
+        log.error(
+            "The expected columns 'event' and 'explanation' were not found in the explanations DataFrame. Please check the service response and ensure it returns the correct data."
+        )
         return pd.DataFrame()
 
     if (
@@ -113,7 +127,7 @@ def get_event_explanation(
     *,
     region: str,
     tenant_id: str,
-    event_id_column: Optional[str] = "resource_id",
+    event_id_column: str | None = "resource_id",
 ) -> pd.DataFrame:
     """
     Takes in a DataFrame where a column (the event_id_column) contains event_ids. This function will then send those event_ids
@@ -147,9 +161,11 @@ def get_event_explanation(
     if event_id_column not in df:
         log.error(f"{event_id_column} not found in dataframe")
 
-        if f'event_data.{event_id_column}' in df:
-            log.info(f"Found '{event_id_column}' column with 'event_data.' prefix. Using that column for event IDs.")
-            event_id_column = f'event_data.{event_id_column}'
+        if f"event_data.{event_id_column}" in df:
+            log.info(
+                f"Found '{event_id_column}' column with 'event_data.' prefix. Using that column for event IDs."
+            )
+            event_id_column = f"event_data.{event_id_column}"
         else:
             return pd.DataFrame()
 
@@ -167,18 +183,30 @@ def get_event_explanation(
     )
 
     if not explanations:
-        log.error("No explanations were returned from the service. Please check if the event IDs are valid and if the service is functioning correctly.")
+        log.error(
+            "No explanations were returned from the service. Please check if the event IDs are valid and if the service is functioning correctly."
+        )
         return pd.DataFrame()
 
-    explanations_df = to_dataframe([asdict(explanation) for explanation in explanations])
+    explanations_df = to_dataframe(
+        [asdict(explanation) for explanation in explanations]
+    )
 
     explanations_df.replace("", pd.NA, inplace=True)
 
-    if 'event' not in explanations_df.columns or 'explanation' not in explanations_df.columns:
-        log.error("The expected columns 'event' and 'explanation' were not found in the explanations DataFrame. Please check the service response and ensure it returns the correct data.")
+    if (
+        "event" not in explanations_df.columns
+        or "explanation" not in explanations_df.columns
+    ):
+        log.error(
+            "The expected columns 'event' and 'explanation' were not found in the explanations DataFrame. Please check the service response and ensure it returns the correct data."
+        )
         return pd.DataFrame()
 
-    if explanations_df["event"].isna().all() and explanations_df["explanation"].isna().all():
+    if (
+        explanations_df["event"].isna().all()
+        and explanations_df["explanation"].isna().all()
+    ):
         log.error(
             "Could not generate explanation for events. Please make sure supplied DataFrame contains valid events."
         )

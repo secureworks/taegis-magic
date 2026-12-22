@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import nbformat
@@ -35,7 +35,7 @@ def live_update():
     cache_module._session_dumps.clear()
 
 
-def live_cleared_ids(mock_update) -> List[str]:
+def live_cleared_ids(mock_update) -> list[str]:
     return [c.kwargs["display_id"] for c in mock_update.call_args_list]
 
 
@@ -59,7 +59,7 @@ def query_output(name: str, hash_: str = "q") -> nbformat.NotebookNode:
         data={"text/markdown": name},
         metadata={
             "name": name,
-            "data": encode_obj_as_base64_pickle({"results": []}),
+            "data": encode_obj_as_base64_pickle({"results": []}),  # ty: ignore[invalid-argument-type]
             "hash": hash_,
         },
     )
@@ -70,7 +70,7 @@ def stream_output(text: str) -> nbformat.NotebookNode:
 
 
 def write_cells(
-    tmp_path: Path, cells: List[Tuple[str, List[nbformat.NotebookNode]]]
+    tmp_path: Path, cells: list[tuple[str, list[nbformat.NotebookNode]]]
 ) -> Path:
     nb = nbformat.v4.new_notebook()
     for source, outputs in cells:
@@ -85,12 +85,12 @@ def write_cells(
 
 
 def write_notebook(
-    tmp_path: Path, cells_outputs: List[List[nbformat.NotebookNode]]
+    tmp_path: Path, cells_outputs: list[list[nbformat.NotebookNode]]
 ) -> Path:
     return write_cells(tmp_path, [("", outputs) for outputs in cells_outputs])
 
 
-def cell_outputs(path: Path) -> List[List[str]]:
+def cell_outputs(path: Path) -> list[list[str]]:
     nb = nbformat.read(str(path), as_version=nbformat.current_nbformat)
     return [
         [
@@ -102,7 +102,7 @@ def cell_outputs(path: Path) -> List[List[str]]:
     ]
 
 
-def output_names(path: Path, kind: Optional[str] = CACHE_KIND_VARIABLE) -> List[str]:
+def output_names(path: Path, kind: str | None = CACHE_KIND_VARIABLE) -> list[str]:
     nb = nbformat.read(str(path), as_version=nbformat.current_nbformat)
     return [
         output.metadata.get("name")
@@ -120,7 +120,7 @@ def test_display_variable_cache_metadata():
     mock_display.assert_called_once()
     assert mock_display.call_args.kwargs["raw"] is True
     assert "my_var" in mock_display.call_args.args[0]["text/markdown"]
-    metadata: Dict[str, Any] = mock_display.call_args.kwargs["metadata"]
+    metadata: dict[str, Any] = mock_display.call_args.kwargs["metadata"]
     assert metadata["name"] == "my_var"
     assert metadata["hash"] == "digest"
     assert metadata["kind"] == "variable"
@@ -185,7 +185,9 @@ def test_get_variable_cache_preview_short_value(tmp_path):
 def test_get_variable_cache_preview_truncates_long_value(tmp_path):
     path = write_notebook(tmp_path, [[variable_output("a", list(range(100)))]])
 
-    type_name, preview = get_variable_cache_preview(path, "a")
+    preview_result = get_variable_cache_preview(path, "a")
+    assert preview_result is not None
+    type_name, preview = preview_result
     assert type_name == "list"
     assert len(preview) == 80
     assert preview.endswith("…")
@@ -204,7 +206,9 @@ def test_get_variable_cache_preview_type_from_metadata_without_decode(tmp_path):
     output.metadata["type"] = "CustomType"
     path = write_notebook(tmp_path, [[output]])
 
-    type_name, preview = get_variable_cache_preview(path, "a")
+    preview_result = get_variable_cache_preview(path, "a")
+    assert preview_result is not None
+    type_name, preview = preview_result
     assert type_name == "CustomType"
     assert preview.startswith("<unable to decode")
 
@@ -337,7 +341,7 @@ def test_remove_accepts_str_and_path(tmp_path, path_type):
 
 @pytest.fixture
 def user_ns():
-    ns: Dict[str, Any] = {}
+    ns: dict[str, Any] = {}
     shell = MagicMock()
     shell.user_ns = ns
     with patch.object(notebook_commands, "get_ipython", return_value=shell):
@@ -346,7 +350,7 @@ def user_ns():
 
 @pytest.fixture
 def notebook_ns(tmp_path, user_ns):
-    def _make(cells_outputs: List[List[nbformat.NotebookNode]]) -> Path:
+    def _make(cells_outputs: list[list[nbformat.NotebookNode]]) -> Path:
         path = write_notebook(tmp_path, cells_outputs)
         user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME] = str(path)
         return path

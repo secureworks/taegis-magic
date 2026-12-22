@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from importlib.metadata import version as module_version
 from pathlib import Path
 from time import sleep
-from typing import List, Optional, Union
 
 import jinja2
 import nbconvert
@@ -45,7 +44,7 @@ class NotebookContext:
 
     tenant: str
     region: str
-    parameters: Optional[dict] = None
+    parameters: dict | None = None
 
 
 @dataclass
@@ -54,25 +53,24 @@ class NotebookScope:
 
     tenant: str
     region: str
-    notebook_title: Optional[str] = None
-    notebook_path: Optional[Union[str, Path]] = None
+    notebook_title: str | None = None
+    notebook_path: str | Path | None = None
 
 
 def get_notebook_version() -> Version:
     return parse_version(module_version("notebook"))
 
 
-def find_notebook_name() -> Optional[str]:
+def find_notebook_name() -> str | None:
     """Find the name of the current notebook."""
     notebook_name = None
 
-    if not notebook_name:
-        ip = get_ipython()
-        if notebook_name := ip.user_ns.get("__vsc_ipynb_file__"):
-            notebook_name = Path(notebook_name).name
-            log.debug(f"Notebook found via vscode: {notebook_name}")
-        else:
-            log.debug("Could not find notebook name using __vsc_ipynb_file__")
+    ip = get_ipython()
+    if notebook_name := ip.user_ns.get("__vsc_ipynb_file__"):
+        notebook_name = Path(notebook_name).name
+        log.debug(f"Notebook found via vscode: {notebook_name}")
+    else:
+        log.debug("Could not find notebook name using __vsc_ipynb_file__")
 
     if not notebook_name:
         if notebook_name := os.environ.get("JPY_SESSION_NAME"):
@@ -90,7 +88,7 @@ def find_notebook_name() -> Optional[str]:
 
             notebook_name = ipynbname.path().name
             log.debug(f"Notebook found via ipynbname: {notebook_name}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.debug(f"Error finding notebook name using ipynbname: {e}")
 
     return notebook_name
@@ -122,19 +120,17 @@ def save_notebook(delay: int = 0, quiet: bool = False):
             """
             display(
                 HTML(
-                    (
-                        '<img src onerror="{}" style="display:none">'
-                        '<input style="width:0;height:0;border:0">'
-                    ).format(script)
+                    f'<img src onerror="{script}" style="display:none">'
+                    '<input style="width:0;height:0;border:0">'
                 )
             )
-        except Exception as exc:
-            log.exception(f"Failed to save notebook via HTML/JS injection: {exc}")
+        except Exception:
+            log.exception("Failed to save notebook via HTML/JS injection")
 
         try:
             display(Javascript("IPython.notebook.save_checkpoint();"))
-        except Exception as exc:
-            log.exception(f"Failed to save notebook checkpoint: {exc}")
+        except Exception:
+            log.exception("Failed to save notebook checkpoint")
 
         display("<-- #endregion -->")
 
@@ -142,8 +138,8 @@ def save_notebook(delay: int = 0, quiet: bool = False):
         try:
             app = JupyterFrontEnd()
             app.commands.execute("docmanager:save")
-        except Exception as exc:
-            log.exception(f"Failed to save notebook: {exc}")
+        except Exception:
+            log.exception("Failed to save notebook")
 
     else:
         unsupported_log(
@@ -163,7 +159,7 @@ def remove_region_tags(body: str) -> str:
     return body
 
 
-def generate_report(filename: Union[str, Path]) -> Path:
+def generate_report(filename: str | Path) -> Path:
     """Takes path to Jupyter notebook and uses nbconvert
     to export notebook as markdown.
 
@@ -227,23 +223,23 @@ def generate_report(filename: Union[str, Path]) -> Path:
     exporter.template_file = template_file
 
     output_file = filename.with_suffix(".report.md")
-    body, _ = exporter.from_filename(filename)
+    body, _ = exporter.from_filename(str(filename))
 
     # clear output from --cache
     body = remove_region_tags(body)
 
-    log.info(f"Writing markdown output to {str(output_file.resolve())}")
+    log.info(f"Writing markdown output to {output_file.resolve()!s}")
     Path(output_file).write_text(body, encoding="utf-8", errors="replace")
 
     return output_file
 
 
 def execute_notebook_pool(
-    notebook_context: List[NotebookContext],
-    notebook_path: Union[str, Path],
+    notebook_context: list[NotebookContext],
+    notebook_path: str | Path,
     notebook_title: str,
-    process_pool_kwargs: Optional[dict] = None,
-    papermill_kwargs: Optional[dict] = None,
+    process_pool_kwargs: dict | None = None,
+    papermill_kwargs: dict | None = None,
 ):
     """Execute a notebook in parallel using papermill and ProcessPoolExecutor.
 
@@ -340,7 +336,7 @@ def execute_notebook_pool(
     for i, executed_procedure in enumerate(as_completed(executed_procedures)):
         procedure_scope = executed_procedures[executed_procedure]
         log.debug(
-            f"{i+1}/{len(executed_procedures.keys())} {procedure_scope} Finished!"
+            f"{i + 1}/{len(executed_procedures.keys())} {procedure_scope} Finished!"
         )
         exc = executed_procedure.exception()
         if exc:

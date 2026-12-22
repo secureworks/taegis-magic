@@ -1,22 +1,15 @@
 """Taegis Magic tenant-profiles commands."""
 
-import inspect
 import logging
 import warnings
 from dataclasses import asdict, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Annotated, Any
 
 import numpy as np
 import pandas as pd
 import typer
-from taegis_magic.core.callbacks import verify_file
-from taegis_magic.core.log import tracing
-from taegis_magic.core.normalizer import TaegisResultsNormalizer
-from taegis_magic.core.service import get_service
-from typing_extensions import Annotated
-
 from taegis_sdk_python import GraphQLNoRowsInResultSetError
 from taegis_sdk_python.services.tenant_profiles.types import (
     MfaAccessCreateMtpInput,
@@ -33,6 +26,12 @@ from taegis_sdk_python.services.tenant_profiles.types import (
     SecurityControlSourceMtp,
     SecurityControlUpdateMtpInput,
 )
+
+from taegis_magic.core.callbacks import verify_file
+from taegis_magic.core.log import tracing
+from taegis_magic.core.normalizer import TaegisResultsNormalizer
+from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +79,7 @@ class TaegisTenantProfileResultNormalizer(TaegisResultsNormalizer):
 class TaegisTenantProfileResultsNormalizer(TaegisResultsNormalizer):
     """Tenant Profiles response list normalizer."""
 
-    raw_results: List[Any] = field(default_factory=list)
+    raw_results: list[Any] = field(default_factory=list)
 
     @property
     def results(self):
@@ -90,11 +89,11 @@ class TaegisTenantProfileResultsNormalizer(TaegisResultsNormalizer):
 @app.command(name="list")
 @tracing
 def tenant_profile_list(
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.managed_tenant_profile()
@@ -113,11 +112,11 @@ def tenant_profile_list(
 @network.command(name="list")
 @tracing
 def network_list(
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List network ranges in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.network_ranges_mtp()
@@ -140,11 +139,11 @@ def network_add(
     description: Annotated[str, typer.Option()],
     network_type: Annotated[MtpNetworkType, typer.Option()],
     is_critical: Annotated[bool, typer.Option()] = False,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Add a network range to tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.create_network_range_mtp(
@@ -171,15 +170,15 @@ def network_add(
 @tracing
 def network_update(
     id_: Annotated[str, typer.Option("--id")],
-    cidr: Annotated[Optional[str], typer.Option()] = None,
-    description: Annotated[Optional[str], typer.Option()] = None,
-    network_type: Annotated[Optional[MtpNetworkType], typer.Option()] = None,
-    is_critical: Annotated[Optional[bool], typer.Option()] = None,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    cidr: Annotated[str | None, typer.Option()] = None,
+    description: Annotated[str | None, typer.Option()] = None,
+    network_type: Annotated[MtpNetworkType | None, typer.Option()] = None,
+    is_critical: Annotated[bool | None, typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Update a network range in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.update_network_range_mtp(
@@ -206,12 +205,12 @@ def network_update(
 @network.command(name="remove")
 @tracing
 def network_remove(
-    id_: Annotated[Optional[str], typer.Option("--id")],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    id_: Annotated[str | None, typer.Option("--id")],
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Remove a network range in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     try:
@@ -233,11 +232,11 @@ def network_remove(
 @note.command(name="list")
 @tracing
 def note_list(
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List the note in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.note_mtp()
@@ -257,11 +256,11 @@ def note_list(
 @tracing
 def note_update(
     contents: Annotated[str, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Update the note in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.update_note_mtp(contents=contents)
@@ -280,11 +279,11 @@ def note_update(
 @security_controls.command(name="list")
 @tracing
 def security_controls_list(
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List security controls in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.security_controls_mtp()
@@ -307,11 +306,11 @@ def security_controls_add(
     details: Annotated[str, typer.Option()],
     service_: Annotated[SecurityControlServiceMtp, typer.Option("--service")],
     source: Annotated[SecurityControlSourceMtp, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Add a security control in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.create_security_control_mtp(
@@ -342,11 +341,11 @@ def security_controls_update(
     details: Annotated[str, typer.Option()],
     service_: Annotated[SecurityControlServiceMtp, typer.Option("--service")],
     source: Annotated[SecurityControlSourceMtp, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Update a security control in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.update_security_control_mtp(
@@ -374,11 +373,11 @@ def security_controls_update(
 @tracing
 def security_controls_remove(
     id_: Annotated[str, typer.Option("--id")],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Remove a security control in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     try:
@@ -400,11 +399,11 @@ def security_controls_remove(
 @mfa.command(name="list")
 @tracing
 def mfa_list(
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List MFA access in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.mfa_accesses_mtp()
@@ -423,16 +422,16 @@ def mfa_list(
 @mfa.command(name="add")
 @tracing
 def mfa_add(
-    ip: Annotated[Optional[str], typer.Option()],
-    exceptions: Annotated[Optional[str], typer.Option()],
-    details: Annotated[Optional[str], typer.Option()],
-    service_: Annotated[Optional[MfaServiceMtp], typer.Option("--service")],
-    mfa_required: Annotated[Optional[bool], typer.Option()] = False,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    ip: Annotated[str | None, typer.Option()],
+    exceptions: Annotated[str | None, typer.Option()],
+    details: Annotated[str | None, typer.Option()],
+    service_: Annotated[MfaServiceMtp | None, typer.Option("--service")],
+    mfa_required: Annotated[bool | None, typer.Option()] = False,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Add a MFA access in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.create_mfa_access_mtp(
@@ -459,17 +458,17 @@ def mfa_add(
 @mfa.command(name="update")
 @tracing
 def mfa_update(
-    id_: Annotated[Optional[str], typer.Option("--id")],
-    ip: Annotated[Optional[str], typer.Option()],
-    exceptions: Annotated[Optional[str], typer.Option()],
-    details: Annotated[Optional[str], typer.Option()],
-    service_: Annotated[Optional[MfaServiceMtp], typer.Option("--service")],
-    mfa_required: Annotated[Optional[bool], typer.Option()] = False,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    id_: Annotated[str | None, typer.Option("--id")],
+    ip: Annotated[str | None, typer.Option()],
+    exceptions: Annotated[str | None, typer.Option()],
+    details: Annotated[str | None, typer.Option()],
+    service_: Annotated[MfaServiceMtp | None, typer.Option("--service")],
+    mfa_required: Annotated[bool | None, typer.Option()] = False,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Update a MFA access in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.mutation.update_mfa_access_mtp(
@@ -497,12 +496,12 @@ def mfa_update(
 @mfa.command(name="remove")
 @tracing
 def mfa_remove(
-    id_: Annotated[Optional[str], typer.Option("--id")],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    id_: Annotated[str | None, typer.Option("--id")],
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Remove a MFA access in a tenant profile."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     try:
@@ -541,7 +540,7 @@ def network_template_generate(
 ):
     """Generate a template file for tenant profiles network ranges."""
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     input_ = NetworkRangeCreateMtpInput(
         cidr="192.0.2.0/24",
         description="RFC 5737 TEST-NET-1",
@@ -582,11 +581,11 @@ def network_template_export(
             callback=verify_file,
         ),
     ] = Path("taegis_network_range_export.xlsx"),
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Export tenant profiles network ranges to a file."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.network_ranges_mtp()
@@ -623,11 +622,11 @@ def network_template_upload(
             resolve_path=True,
         ),
     ] = Path("taegis_network_range_template.xlsx"),
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Create/Update Tenant Profile Network Ranges."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     try:
@@ -665,7 +664,7 @@ def network_template_upload(
                 log.error(exc)
 
             return np.nan
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(exc)
 
             return np.nan
@@ -684,7 +683,7 @@ def network_template_upload(
     for network in create_networks:
         try:
             results = service.tenant_profiles.mutation.create_network_range_mtp(network)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(exc)
             continue
 
@@ -697,7 +696,7 @@ def network_template_upload(
 
         try:
             service.tenant_profiles.mutation.update_network_range_mtp(id_, network)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(exc)
             continue
 
@@ -731,7 +730,7 @@ def security_controls_template_generate(
     ] = Path("taegis_security_control_template.xlsx"),
 ):
     """Generate a template file for tenant profiles security controls."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     input_ = SecurityControlCreateMtpInput(
         ip="192.0.2.10",
         details="Example security control",
@@ -772,11 +771,11 @@ def security_controls_template_export(
             callback=verify_file,
         ),
     ] = Path("taegis_security_control_export.xlsx"),
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Export tenant profiles security controls to a file."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.tenant_profiles.query.security_controls_mtp()
@@ -813,14 +812,14 @@ def security_controls_template_upload(
             resolve_path=True,
         ),
     ] = Path("taegis_security_control_template.xlsx"),
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Create/Update Tenant Profile Security Controls.
 
     Existing security controls are matched on `ip` and `service`.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     try:
@@ -841,7 +840,7 @@ def security_controls_template_upload(
 
     created = updated = failed = 0
 
-    for index, row in df.iterrows():
+    for index, (_, row) in enumerate(df.iterrows()):
         try:
             ip = row["ip"]
             details = None if pd.isna(row["details"]) else row["details"]
@@ -877,11 +876,13 @@ def security_controls_template_upload(
                 f"{[i.value for i in SecurityControlSourceMtp]}."
             )
             failed += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(f"Row {index + 2}: {exc}")
             failed += 1
 
-    log.info(f"Security controls created: {created}, updated: {updated}, failed: {failed}")
+    log.info(
+        f"Security controls created: {created}, updated: {updated}, failed: {failed}"
+    )
 
     results = service.tenant_profiles.query.security_controls_mtp()
 

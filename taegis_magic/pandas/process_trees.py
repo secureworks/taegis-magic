@@ -2,7 +2,6 @@
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Optional
 
 import pandas as pd
 
@@ -24,7 +23,7 @@ def _row_to_key(row, key_cols):
     return tuple(None if pd.isna(row[c]) else row[c] for c in key_cols)
 
 
-def _resolve_show_progress(show_progress: Optional[bool]) -> bool:
+def _resolve_show_progress(show_progress: bool | None) -> bool:
     """Determine whether to display a tqdm progress bar.
 
     When *show_progress* is ``None`` (auto), the bar is shown only when
@@ -38,7 +37,7 @@ def _resolve_show_progress(show_progress: Optional[bool]) -> bool:
 
         if get_ipython() is None:
             return False
-    except Exception:
+    except Exception:  # noqa: BLE001
         return False
 
     try:
@@ -56,8 +55,8 @@ def _fetch_concurrently(
     region,
     tenant_id,
     max_workers,
-    max_failure_rate: Optional[float] = 0.05,
-    show_progress: Optional[bool] = None,
+    max_failure_rate: float | None = 0.05,
+    show_progress: bool | None = None,
 ):
     """Fetch results for unique key tuples concurrently, returning a results map.
 
@@ -167,11 +166,11 @@ def _map_results(row, results_map, key_cols):
 
 def lookup_lineage(
     df: pd.DataFrame,
-    region: Optional[str] = None,
-    tenant_id: Optional[str] = None,
-    max_workers: Optional[int] = 10,
-    max_failure_rate: Optional[float] = 0.05,
-    show_progress: Optional[bool] = None,
+    region: str | None = None,
+    tenant_id: str | None = None,
+    max_workers: int | None = 10,
+    max_failure_rate: float | None = 0.05,
+    show_progress: bool | None = None,
 ) -> pd.DataFrame:
     """
     For each row in the DataFrame, fetch process lineage using process_correlation_id, host_id, tenant_id, and resource_id.
@@ -248,11 +247,11 @@ def lookup_lineage(
 
 def lookup_children(
     df: pd.DataFrame,
-    region: Optional[str] = None,
-    tenant_id: Optional[str] = None,
-    max_workers: Optional[int] = 10,
-    max_failure_rate: Optional[float] = 0.05,
-    show_progress: Optional[bool] = None,
+    region: str | None = None,
+    tenant_id: str | None = None,
+    max_workers: int | None = 10,
+    max_failure_rate: float | None = 0.05,
+    show_progress: bool | None = None,
 ) -> pd.DataFrame:
     """
     For each row in the DataFrame, fetch their children processes using process_correlation_id, host_id, tenant_id, and resource_id.

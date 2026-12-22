@@ -6,10 +6,10 @@ import shlex
 from argparse import ArgumentError, ArgumentParser
 from pathlib import Path
 from textwrap import dedent
-from typing import Optional
 
 import pandas as pd
 from gql.transport.exceptions import TransportQueryError
+from IPython.core.interactiveshell import InteractiveShell
 from IPython.core.magic import Magics, line_cell_magic, line_magic, magics_class
 from IPython.core.magic_arguments import argument, magic_arguments, parse_argstring
 from IPython.display import display, display_markdown
@@ -153,15 +153,22 @@ def taegis_magics_command_parser() -> ArgumentParser:
 class TaegisMagics(Magics):
     """Taegis Magics Class."""
 
+    @property
+    def _shell(self) -> InteractiveShell:
+        """The IPython shell these magics are attached to."""
+        if self.shell is None:
+            raise RuntimeError("TaegisMagics is not attached to an IPython shell.")
+        return self.shell
+
     def __init__(self, shell=None, **kwargs):
         super().__init__(shell, **kwargs)
 
         log.debug("Trying to get notebook name for IPython shell...")
         # try to get the notebook name from the environment
         notebook_name = (
-            self.shell.user_ns.get(TAEGIS_MAGIC_NOTEBOOK_FILENAME)
-            or self.shell.user_ns.get("PAPERMILL_OUTPUT_PATH")
-            or self.shell.user_ns.get("PAPERMILL_INPUT_PATH")
+            self._shell.user_ns.get(TAEGIS_MAGIC_NOTEBOOK_FILENAME)
+            or self._shell.user_ns.get("PAPERMILL_OUTPUT_PATH")
+            or self._shell.user_ns.get("PAPERMILL_INPUT_PATH")
         )
 
         # try to find it through other means
@@ -169,22 +176,22 @@ class TaegisMagics(Magics):
             log.debug("Notebook name not found in environment variables...")
             try:
                 notebook_name = find_notebook_name()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 log.error(f"Error finding notebook name: {e}")
                 notebook_name = None
 
         if notebook_name:
             log.debug(f"Notebook name found: {notebook_name}")
-            self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME] = notebook_name
-            if not self.shell.user_ns.get("REPORT_TITLE"):
-                self.shell.user_ns["REPORT_TITLE"] = Path(notebook_name).stem.title()
+            self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME] = notebook_name
+            if not self._shell.user_ns.get("REPORT_TITLE"):
+                self._shell.user_ns["REPORT_TITLE"] = Path(notebook_name).stem.title()
         else:
             log.error(
                 f"Could not determine notebook name. Please set {TAEGIS_MAGIC_NOTEBOOK_FILENAME} manually."
             )
 
     @line_cell_magic
-    def taegis(self, line: str, cell: Optional[str] = None):
+    def taegis(self, line: str, cell: str | None = None):
         """Taegis Magics Line/Cell magic."""
         magic_args = None
         command_args = None
@@ -233,7 +240,7 @@ class TaegisMagics(Magics):
                     log.error(f"Invalid template: {exc}")
                     return
 
-                cell = template.render(**self.shell.user_ns)
+                cell = template.render(**self._shell.user_ns)
                 log.debug("Template rendered successfully")
 
                 if magic_args.cell_template_display:
@@ -251,10 +258,8 @@ class TaegisMagics(Magics):
                 if not magic_args.assign:
                     raise ValueError("--assign must be set with cache...")
 
-                if (
-                    self.shell.user_ns.get(TAEGIS_MAGIC_NOTEBOOK_FILENAME)
-                ):
-                    notebook_filename = self.shell.user_ns[
+                if self._shell.user_ns.get(TAEGIS_MAGIC_NOTEBOOK_FILENAME):
+                    notebook_filename = self._shell.user_ns[
                         TAEGIS_MAGIC_NOTEBOOK_FILENAME
                     ]
                 else:
@@ -269,7 +274,7 @@ class TaegisMagics(Magics):
                 notebook_fp = Path(notebook_filename)
 
                 if notebook_fp.exists():
-                    self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME] = (
+                    self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME] = (
                         notebook_filename
                     )
                 else:
@@ -286,10 +291,10 @@ class TaegisMagics(Magics):
                 if cache:
                     log.info(f"{magic_args.assign} found in cache...")
                     log.debug("Normalizing results...")
-                    data = decode_base64_obj_as_pickle(cache.get("data"))
+                    data = decode_base64_obj_as_pickle(cache.get("data", ""))
 
                     log.debug("Converting to dataframe...")
-                    self.shell.user_ns[magic_args.assign] = pd.json_normalize(
+                    self._shell.user_ns[magic_args.assign] = pd.json_normalize(
                         data.results, max_level=3
                     ).dropna(axis=1, how="all")
 
@@ -310,7 +315,7 @@ class TaegisMagics(Magics):
             try:
                 result = app(command_args, prog_name="taegis", standalone_mode=False)
             except (SystemExit, TransportQueryError) as e:
-                log.exception(f"Command execution failed: {type(e).__name__}: {e}")
+                log.exception(f"Command execution failed: {type(e).__name__}")
                 result = None
             except ServiceCoreException:
                 result = None
@@ -323,26 +328,26 @@ class TaegisMagics(Magics):
                 display(result, exclude=["text/plain"])
                 return
 
-            self.shell.user_ns["_taegis_magic_result"] = result
-            self.shell.user_ns["_taegis_magic_cell_contents"] = cell
+            self._shell.user_ns["_taegis_magic_result"] = result
+            self._shell.user_ns["_taegis_magic_cell_contents"] = cell
 
             if magic_args:
                 if magic_args.assign:
                     if isinstance(result.results, list):
-                        self.shell.user_ns[magic_args.assign] = pd.json_normalize(
+                        self._shell.user_ns[magic_args.assign] = pd.json_normalize(
                             result.results, max_level=3
                         ).dropna(how="all", axis=1)
                     else:
-                        self.shell.user_ns[magic_args.assign] = result.results
+                        self._shell.user_ns[magic_args.assign] = result.results
 
                 elif magic_args.append:
                     if isinstance(result.results, list):
-                        if magic_args.append not in self.shell.user_ns:
-                            self.shell.user_ns[magic_args.append] = pd.DataFrame()
+                        if magic_args.append not in self._shell.user_ns:
+                            self._shell.user_ns[magic_args.append] = pd.DataFrame()
 
-                        self.shell.user_ns[magic_args.append] = pd.concat(
+                        self._shell.user_ns[magic_args.append] = pd.concat(
                             [
-                                self.shell.user_ns[magic_args.append],
+                                self._shell.user_ns[magic_args.append],
                                 pd.json_normalize(result.results, max_level=3).dropna(
                                     how="all", axis=1
                                 ),
@@ -350,16 +355,19 @@ class TaegisMagics(Magics):
                         ).reset_index(drop=True)
 
                     else:
-                        if magic_args.append not in self.shell.user_ns:
-                            self.shell.user_ns[magic_args.append] = []
+                        if magic_args.append not in self._shell.user_ns:
+                            self._shell.user_ns[magic_args.append] = []
 
-                        self.shell.user_ns[magic_args.append].append(result.results)
+                        self._shell.user_ns[magic_args.append].append(result.results)
 
                 if magic_args.display:
                     display_markdown(
-                        self.shell.user_ns[magic_args.display].to_html(), raw=True
+                        self._shell.user_ns[magic_args.display].to_html(), raw=True
                     )
                     return
+
+            if magic_args is None:
+                return
 
             if magic_args.cache:
                 display_cache(magic_args.assign, cache_digest, result)
@@ -398,17 +406,17 @@ class TaegisMagics(Magics):
 
         Sets the TAEGIS_MAGIC_REPORT_FILENAME variable in the user namespace."""
         if (
-            TAEGIS_MAGIC_NOTEBOOK_FILENAME not in self.shell.user_ns
-            or not self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]
+            TAEGIS_MAGIC_NOTEBOOK_FILENAME not in self._shell.user_ns
+            or not self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]
         ):
             raise ValueError(
                 f"Cannot determine file name of notebook. Please set {TAEGIS_MAGIC_NOTEBOOK_FILENAME}."
             )
 
-        if not Path(self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]).exists():
+        if not Path(self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]).exists():
             raise FileNotFoundError(
                 dedent(
-                    f"""Notebook {self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]} does not exist.
+                    f"""Notebook {self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]} does not exist.
                 
                     Save notebook manually or run %save_notebook to save the notebook to disk.
                     """
@@ -416,9 +424,9 @@ class TaegisMagics(Magics):
             )
 
         report = generate_report(
-            filename=self.shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]
+            filename=self._shell.user_ns[TAEGIS_MAGIC_NOTEBOOK_FILENAME]
         )
-        self.shell.user_ns["TAEGIS_MAGIC_REPORT_FILENAME"] = str(report.resolve())
+        self._shell.user_ns["TAEGIS_MAGIC_REPORT_FILENAME"] = str(report.resolve())
 
 
 def load_ipython_extension(ipython):

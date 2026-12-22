@@ -2,7 +2,7 @@
 
 import functools
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from aiohttp import ClientHandlerType, ClientRequest, ClientResponse
 from taegis_sdk_python.middlewares.utils import scrub_dict
@@ -26,7 +26,7 @@ def trace(self: logging.Logger, message: str, *args, **kwargs):
         self._log(TRACE_LOG_LEVEL, message, args, **kwargs)
 
 
-logging.Logger.trace = trace
+logging.Logger.trace = trace  # ty: ignore[missing-attribute]
 
 
 def get_module_logger() -> logging.Logger:
@@ -77,15 +77,15 @@ def tracing(func: Callable):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         log = logging.getLogger(func.__module__)
-        log.trace(f"Entering {func.__name__}(args: {args}, kwargs: {kwargs})...")
+        log.trace(f"Entering {func.__name__}(args: {args}, kwargs: {kwargs})...")  # ty: ignore[missing-attribute]
 
         try:
             result = func(*args, **kwargs)
         except Exception as exc:
-            log.error(f"Exception raised in {func.__name__}. exception: {str(exc)}")
-            raise exc
+            log.error(f"Exception raised in {func.__name__}. exception: {exc!s}")  # ty: ignore[missing-attribute]
+            raise
 
-        log.trace(f"Exiting {func.__name__}...")
+        log.trace(f"Exiting {func.__name__}...")  # ty: ignore[missing-attribute]
 
         return result
 

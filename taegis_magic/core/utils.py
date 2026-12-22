@@ -1,10 +1,22 @@
+import inspect
 import logging
-from typing import Any, Dict, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 import pandas as pd
 from taegis_sdk_python import GraphQLService
 
 log = logging.getLogger(__name__)
+
+
+def caller_locals() -> dict[str, Any]:
+    """Return the local variables of the calling function.
+
+    Used by commands to capture the arguments they were invoked with.
+    """
+    frame = inspect.currentframe()
+    caller = frame.f_back if frame else None
+    return caller.f_locals if caller else {}
 
 
 def get_tenant_id_column(df: pd.DataFrame) -> str:
@@ -50,7 +62,7 @@ def get_first_tenant_id(service: GraphQLService) -> str:
 
 
 def remove_output_node(
-    output: str, node: str, start: Optional[int] = None, end: Optional[int] = None
+    output: str, node: str, start: int | None = None, end: int | None = None
 ) -> str:
     """Remove a GraphQL Output node from the output string.
 
@@ -103,7 +115,7 @@ def remove_output_node(
     return output[:start_idx] + output[end_idx:]
 
 
-def to_dataframe(results: List[Dict[str, Any]]) -> pd.DataFrame:
+def to_dataframe(results: Iterable[dict[str, Any]]) -> pd.DataFrame:
     """Ingest a list of results and convert it to a DataFrame that contains no blank columns.
 
     Parameters
@@ -117,4 +129,4 @@ def to_dataframe(results: List[Dict[str, Any]]) -> pd.DataFrame:
         Returns a dataFrame with no blank columns.
     """
 
-    return pd.json_normalize(results, max_level=3).dropna(how="all", axis=1)
+    return pd.json_normalize(list(results), max_level=3).dropna(how="all", axis=1)

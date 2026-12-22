@@ -30,12 +30,14 @@ from taegis_magic.pandas.events import convert_event_timestamps
 
 ```python
 convert_timestamps = events.pipe(convert_event_timestamps)
-convert_timestamps[[
-    'event_time_usec',
-    'taegis_magic.event_time_usec',
-    'ingest_time_usec',
-    'taegis_magic.ingest_time_usec'
-]]
+convert_timestamps[
+    [
+        "event_time_usec",
+        "taegis_magic.event_time_usec",
+        "ingest_time_usec",
+        "taegis_magic.ingest_time_usec",
+    ]
+]
 ```
 
 <table border="1" class="dataframe">
@@ -343,7 +345,8 @@ Pivot aggregate process data into non-aggregate netflow event rows.
 Static `pivot_columns` can be shown by executing the code below:
 ```python
 from taegis_magic.pandas.process import AUTH_PIVOT_COLUMNS
-print(AUTH_PIVOT_COLUMNS) 
+
+print(AUTH_PIVOT_COLUMNS)
 ```
 
 #### process_pivot_http
@@ -351,7 +354,8 @@ Pivot aggregate process data into non-aggregate http event rows.
 Static `pivot_columns` can be shown by executing the code below:
 ```python
 from taegis_magic.pandas.process import HTTP_PIVOT_COLUMNS
-print(HTTP_PIVOT_COLUMNS) 
+
+print(HTTP_PIVOT_COLUMNS)
 ```
 
 #### process_pivot_netflow
@@ -359,7 +363,8 @@ Pivot aggregate process data into non-aggregate http event rows.
 Static `pivot_columns` can be shown by executing the code below:
 ```python
 from taegis_magic.pandas.process import NETFLOW_PIVOT_COLUMNS
-print(NETFLOW_PIVOT_COLUMNS) 
+
+print(NETFLOW_PIVOT_COLUMNS)
 ```
 
 #### process_pivot_detectionfinding
@@ -368,5 +373,6 @@ Static `pivot_columns` can be shown by executing the code below:
 ```python
 from taegis_magic.pandas.process import DETECTIONFINDING_PIVOT_COLUMNS
 from taegis_magic.pandas.process import process_pivot_detectionfinding
+
 print(DETECTIONFINDING_PIVOT_COLUMNS)
 ```

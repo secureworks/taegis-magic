@@ -22,7 +22,9 @@ EARLIEST=-1h | head 5
 
 ```python
 # Generate explanations.
-explained_events = events.pipe(get_command_line_explanation, region=region, tenant_id=tenant)
+explained_events = events.pipe(
+    get_command_line_explanation, region=region, tenant_id=tenant
+)
 ```
 
 `explained_events`, a `DataFrame`, is a new DataFrame that contains the input DataFrame in addition to 3 new columns, `command`, `explanation`, `event`. The 3 new columns would look like the following: 

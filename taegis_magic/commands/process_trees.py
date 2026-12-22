@@ -1,20 +1,18 @@
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
-from typing import List, Optional
+from typing import Annotated
 
 import typer
-from typing_extensions import Annotated
 
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResult, TaegisResults
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 app = typer.Typer(help="Taegis Process Trees Commands.")
 
 log = logging.getLogger(__name__)
 
-from dataclasses import asdict, dataclass
 
 from taegis_sdk_python.services.process_trees.types import ProcessLineage
 
@@ -56,18 +54,18 @@ class ProcessLineageNormalizer(TaegisResultsNormalizer):
 @app.command()
 @tracing
 def process_lineage(
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant_id: Annotated[Optional[str], typer.Option(help="Taegis tenant id")] = None,
-    host_id: Annotated[Optional[str], typer.Option(help="Taegis host id")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant_id: Annotated[str | None, typer.Option(help="Taegis tenant id")] = None,
+    host_id: Annotated[str | None, typer.Option(help="Taegis host id")] = None,
     process_correlation_id: Annotated[
-        Optional[str], typer.Option(help="Taegis Event process correlation id")
+        str | None, typer.Option(help="Taegis Event process correlation id")
     ] = None,
     resource_id: Annotated[
-        Optional[str], typer.Option(help="Taegis Event resource ID")
+        str | None, typer.Option(help="Taegis Event resource ID")
     ] = None,
 ):
     """Get process lineage for a given region & tenant, based on the resource_id, host_id, and process_correlation_id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant_id)
 
     results = service.process_trees.query.process_lineage(
@@ -92,16 +90,18 @@ def process_lineage(
 @app.command()
 @tracing
 def process_children(
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant_id: Annotated[Optional[str], typer.Option(help="Taegis tenant id")] = None,
-    host_id: Annotated[str, typer.Option(help="Taegis host id")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant_id: Annotated[str | None, typer.Option(help="Taegis tenant id")] = None,
+    host_id: Annotated[str | None, typer.Option(help="Taegis host id")] = None,
     process_correlation_id: Annotated[
-        str, typer.Option(help="Taegis Event process correlation id")
+        str | None, typer.Option(help="Taegis Event process correlation id")
     ] = None,
-    resource_id: Annotated[str, typer.Option(help="Taegis Event resource ID")] = None,
+    resource_id: Annotated[
+        str | None, typer.Option(help="Taegis Event resource ID")
+    ] = None,
 ):
     """Get process children for a given region & tenant, based on the resource_id, host_id, and process_correlation_id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant_id)
     all_results = []
     next_token = None
@@ -135,16 +135,18 @@ def process_children(
 @app.command()
 @tracing
 def process_parent(
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant_id: Annotated[Optional[str], typer.Option(help="Taegis tenant id")] = None,
-    host_id: Annotated[str, typer.Option(help="Taegis host id")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant_id: Annotated[str | None, typer.Option(help="Taegis tenant id")] = None,
+    host_id: Annotated[str | None, typer.Option(help="Taegis host id")] = None,
     parent_pcid: Annotated[
-        str, typer.Option(help="Taegis Event process correlation id")
+        str | None, typer.Option(help="Taegis Event process correlation id")
     ] = None,
-    resource_id: Annotated[str, typer.Option(help="Taegis Event resource ID")] = None,
+    resource_id: Annotated[
+        str | None, typer.Option(help="Taegis Event resource ID")
+    ] = None,
 ):
     """Gets the processes' parent based on the parent_correlation_id for a given region & tenant, based on the resource_id, host_id, and parent_process_correlation_id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant_id)
     results = service.process_trees.query.process_parent(
         host_id=host_id,

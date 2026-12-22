@@ -42,7 +42,7 @@ def children_result():
 
 class TestLookupLineage:
     def test_empty_dataframe(self):
-        df = pd.DataFrame(columns=["host_id", "process_correlation_id", "resource_id"])
+        df = pd.DataFrame(columns=["host_id", "process_correlation_id", "resource_id"])  # ty: ignore[invalid-argument-type]
         result = lookup_lineage(df)
         assert result.empty
 
@@ -81,7 +81,7 @@ class TestLookupLineage:
             }
         )
 
-        result = lookup_lineage(df, max_workers=2)
+        lookup_lineage(df, max_workers=2)
 
         # Only one unique non-null key
         assert mock_lineage.call_count == 1
@@ -159,7 +159,7 @@ class TestLookupLineage:
 
 class TestLookupChildren:
     def test_empty_dataframe(self):
-        df = pd.DataFrame(columns=["host_id", "process_correlation_id", "resource_id"])
+        df = pd.DataFrame(columns=["host_id", "process_correlation_id", "resource_id"])  # ty: ignore[invalid-argument-type]
         result = lookup_children(df)
         assert result.empty
 

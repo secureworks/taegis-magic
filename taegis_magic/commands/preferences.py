@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import typer
 from dataclasses_json import dataclass_json
@@ -20,7 +20,7 @@ app = typer.Typer(help="Taegis Preferences Commands.")
 @dataclass
 class PreferenceResultsNormalizer(TaegisResultsNormalizer):
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         if not self.raw_results:
             return []
 
@@ -32,7 +32,7 @@ class PreferenceResultsNormalizer(TaegisResultsNormalizer):
 
 @app.command()
 @tracing
-def parent(region: Optional[str] = None):
+def parent(region: str | None = None):
     """
     Parent Preferences.
 
@@ -63,7 +63,7 @@ def parent(region: Optional[str] = None):
 
 @app.command()
 @tracing
-def ticketing_settings(region: Optional[str] = None):
+def ticketing_settings(region: str | None = None):
     """
     Ticketing Settings Preferences.
 
@@ -94,7 +94,7 @@ def ticketing_settings(region: Optional[str] = None):
 
 @app.command()
 @tracing
-def user_preference(key: str, region: Optional[str] = None):
+def user_preference(key: str, region: str | None = None):
     """
     User Preferences by Key.
 

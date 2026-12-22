@@ -1,30 +1,24 @@
 """Taegis Magic users commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, field
-from enum import Enum
 from pprint import pprint
-from typing import Any, List, Optional
+from typing import Annotated, Any
 
 import typer
 from taegis_sdk_python.services.users.types import (
-    InviteUsersResponse,
-    SupportPinDetails,
-    TDRUser,
     TDRUserInviteInput,
     TDRUsersLanguage,
     TDRUsersSearchInput,
     TDRUsersSearchResults,
-    TDRUserSupportPin,
     TDRUserTrialInviteInput,
 )
-from typing_extensions import Annotated
 
 from taegis_magic.commands.clients import ROLE_MAP, Roles
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 app = typer.Typer(help="Taegis User Commands.")
 
@@ -40,7 +34,7 @@ class TaegisUserResultsNormalizer(TaegisResultsNormalizer):
 
 
 class TaegisUsersResultsNormalizer(TaegisResultsNormalizer):
-    raw_results: List[Any] = field(default_factory=list)
+    raw_results: list[Any] = field(default_factory=list)
 
     @property
     def results(self):
@@ -54,22 +48,22 @@ class TaegisUserSearchResultsNormalizer(TaegisResultsNormalizer):
 
     @property
     def results(self):
-        return [asdict(user) for user in self.raw_results.results]
+        return [asdict(user) for user in self.raw_results.results or []]
 
 
 @app.command()
 @tracing
 def search(
-    email: Annotated[Optional[List[str]], typer.Option()] = None,
-    role: Annotated[Optional[List[Roles]], typer.Option()] = None,
-    status: Optional[str] = None,
-    tenant_status: Optional[str] = None,
-    name: Optional[str] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    email: Annotated[list[str] | None, typer.Option()] = None,
+    role: Annotated[list[Roles] | None, typer.Option()] = None,
+    status: str | None = None,
+    tenant_status: str | None = None,
+    name: str | None = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Search for users."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     if email:
@@ -127,9 +121,9 @@ def search(
 
 @app.command()
 @tracing
-def support_pin(region: Optional[str] = None):
+def support_pin(region: str | None = None):
     """Get a PIN for Taegis support calls."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     results = service.users.query.get_support_pin()
@@ -147,9 +141,9 @@ def support_pin(region: Optional[str] = None):
 
 @app.command()
 @tracing
-def verify_support_pin(pin: str, region: Optional[str] = None):
+def verify_support_pin(pin: str, region: str | None = None):
     """Verify users associated with PIN for Taegis support calls."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     results = service.users.query.get_support_pin_verification(pin)
@@ -167,9 +161,9 @@ def verify_support_pin(pin: str, region: Optional[str] = None):
 
 @app.command()
 @tracing
-def current_user(region: Optional[str] = None):
+def current_user(region: str | None = None):
     """Get current user information."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     results = service.users.query.current_tdruser()
@@ -188,14 +182,14 @@ def current_user(region: Optional[str] = None):
 @app.command()
 @tracing
 def invite_users(
-    email: Annotated[List[str], typer.Option()],
+    email: Annotated[list[str], typer.Option()],
     role: Annotated[Roles, typer.Option()] = Roles.analyst,
     language: Annotated[TDRUsersLanguage, typer.Option()] = TDRUsersLanguage.EN,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Invite users to Taegis."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.users.mutation.invite_tdr_users(
@@ -222,17 +216,17 @@ def invite_trial_user(
     email: Annotated[str, typer.Option()],
     trial_tenant: Annotated[str, typer.Option()],
     language: Annotated[TDRUsersLanguage, typer.Option()] = TDRUsersLanguage.EN,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Invite users to Taegis."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.users.mutation.invite_trial_tdr_user(
         invites=TDRUserTrialInviteInput(
             email=email,
-            tenant=trial_tenant,
+            tenant_id=trial_tenant,
             language=language,
         )
     )
@@ -250,9 +244,9 @@ def invite_trial_user(
 
 @app.command()
 @tracing
-def validate_support_pin(email: str, pin: str, region: Optional[str] = None):
+def validate_support_pin(email: str, pin: str, region: str | None = None):
     """Validate a user's support pin."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     results = service.users.mutation.validate_support_pin(

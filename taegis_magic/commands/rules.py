@@ -1,20 +1,13 @@
 """Taegis Magic tenants commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import List, Optional
+from typing import Annotated
 
 import typer
 from click.exceptions import BadOptionUsage
 from dataclasses_json import dataclass_json
-from taegis_magic.core.log import tracing
-from taegis_magic.core.normalizer import TaegisResultsNormalizer
-from taegis_magic.core.service import get_service
-from taegis_magic.core.utils import remove_output_node
-from typing_extensions import Annotated
-
 from taegis_sdk_python import GraphQLNoRowsInResultSetError, build_output_string
 from taegis_sdk_python.services.rules.types import (
     Rule,
@@ -27,6 +20,11 @@ from taegis_sdk_python.services.rules.types import (
     SearchRulesInput,
     SearchRulesOutput,
 )
+
+from taegis_magic.core.log import tracing
+from taegis_magic.core.normalizer import TaegisResultsNormalizer
+from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals, remove_output_node
 
 log = logging.getLogger(__name__)
 
@@ -97,7 +95,7 @@ class TaegisRuleNormalizer(TaegisResultsNormalizer):
 class TaegisRulesNormalizer(TaegisResultsNormalizer):
     """Taegis Multiple Rule normalizer."""
 
-    raw_results: List[Rule] = field(default_factory=list)
+    raw_results: list[Rule] = field(default_factory=list)
 
     @property
     def results(self):
@@ -108,7 +106,7 @@ class TaegisRulesNormalizer(TaegisResultsNormalizer):
 class TaegisRulesSearchNormalizer(TaegisResultsNormalizer):
     """Taegis Search Rule normalizer."""
 
-    raw_results: List[SearchRulesOutput] = field(
+    raw_results: list[SearchRulesOutput] = field(
         default_factory=lambda: [SearchRulesOutput()]
     )
 
@@ -125,11 +123,11 @@ class TaegisRulesSearchNormalizer(TaegisResultsNormalizer):
 @tracing
 def rules_type(
     rule_type: Annotated[RuleType, typer.Option()] = RuleType.QL,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis rules by type."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -175,11 +173,11 @@ def rules_type(
 @app.command(name="all")
 @tracing
 def rules_all(
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis all rules."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -222,11 +220,11 @@ def rules_all(
 @tracing
 def rules_suppression(
     kind: RuleQueryKind = RuleQueryKind.ALL,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis suppression rules."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -275,11 +273,11 @@ def rules_suppression(
 @tracing
 def rules_deleted(
     rule_type: Annotated[RuleType, typer.Option()] = RuleType.QL,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis deleted rules."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -331,11 +329,11 @@ def rules_deleted(
 def rules_event_type(
     event_type: Annotated[RuleEventType, typer.Option()],
     rule_type: Annotated[RuleType, typer.Option()] = RuleType.REGEX,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis all rules."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -385,11 +383,11 @@ def rules_event_type(
 @tracing
 def rules_rule(
     rule_id: Annotated[str, typer.Option()],
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis rule by id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -413,13 +411,13 @@ def rules_rule(
 @tracing
 def rules_changes_since(
     timestamp: Annotated[str, typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")],
-    event_type: Annotated[Optional[RuleEventType], typer.Option()] = None,
+    event_type: Annotated[RuleEventType | None, typer.Option()] = None,
     rule_type: Annotated[RuleType, typer.Option()] = RuleType.REGEX,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis rule changed by timestamp."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -447,11 +445,11 @@ def rules_changes_since(
 @tracing
 def rules_search(
     cell: Annotated[str, typer.Option()],
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis rule changed by timestamp."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -475,11 +473,11 @@ def rules_search(
                 count=per_page,
             )
     except GraphQLNoRowsInResultSetError:  # pragma: no cover
-        results = []
-    log.debug(f"Results returned: {len(results.rules)}")
+        results = SearchRulesOutput(rules=[])
+    log.debug(f"Results returned: {len(results.rules or [])}")
     rules.append(results)
 
-    while len(results.rules) == per_page:
+    while len(results.rules or []) == per_page:
         page += 1
         log.info(f"Getting page: {page}")
         try:
@@ -498,8 +496,8 @@ def rules_search(
                     count=per_page,
                 )
         except GraphQLNoRowsInResultSetError:  # pragma: no cover
-            results = []
-        log.debug(f"Results returned: {len(results.rules)}")
+            results = SearchRulesOutput(rules=[])
+        log.debug(f"Results returned: {len(results.rules or [])}")
         rules.append(results)
 
     normalized_results = TaegisRulesSearchNormalizer(
@@ -517,11 +515,11 @@ def rules_search(
 @tracing
 def rules_enable(
     rule_id: Annotated[str, typer.Option()],
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Enable a Taegis rule."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -542,11 +540,11 @@ def rules_enable(
 @tracing
 def rules_disable(
     rule_id: Annotated[str, typer.Option()],
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Disable a Taegis rule."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -570,12 +568,12 @@ def rules_create_custom_rule(
     name: Annotated[str, typer.Option()],
     description: Annotated[str, typer.Option()],
     severity: Annotated[RuleSeverity, typer.Option()],
-    mitre_category: Annotated[Optional[List[str]], typer.Option()] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    mitre_category: Annotated[list[str] | None, typer.Option()] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis Create Custom QL Rule."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
@@ -606,44 +604,44 @@ def rules_create_custom_rule(
 def rules_create_suppression_rule(
     name: Annotated[str, typer.Option()],
     description: Annotated[str, typer.Option()],
-    key: Annotated[List[RuleSuppressionKey], typer.Option()],
+    key: Annotated[list[RuleSuppressionKey], typer.Option()],
     pattern: Annotated[
-        List[str],
+        list[str],
         typer.Option(help="Regex pattern match, ensure you escape literals (ie '\\.')"),
     ],
     inverted: Annotated[
-        Optional[List[str]],
+        list[str] | None,
         typer.Option(
             help="required for all if a single filter is inverted, set to True/true, all other values will be False"
         ),
     ] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis Create Suppression Rule."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(environment=region, tenant_id=tenant)
 
     if len(key) != len(pattern):  # pragma: no cover
-        raise BadOptionUsage(..., "key and pattern lengths must match")
+        raise BadOptionUsage("pattern", "key and pattern lengths must match")
 
     if inverted and len(key) != len(inverted):  # pragma: no cover
-        raise BadOptionUsage(..., "key and inverted lengths must match")
+        raise BadOptionUsage("inverted", "key and inverted lengths must match")
 
     if inverted:
-        inverted = [True if i.lower() == "true" else False for i in inverted]
+        inverted_flags = [i.lower() == "true" for i in inverted]
     else:
-        inverted = [False for _ in key]
+        inverted_flags = [False for _ in key]
 
     entity_prefixes = service.rules.query.entity_prefixes()
     filters = []
 
-    for k, p, i in zip(key, pattern, inverted):
+    for k, p, i in zip(key, pattern, inverted_flags):
         if k == RuleSuppressionKey.entity:
             if ":" not in p:  # pragma: no cover
                 raise BadOptionUsage(
-                    ...,
+                    "pattern",
                     f"'entity' patterns must be formatted 'prefix:pattern', prefix must be in value: {list(entity_prefixes.keys())}",
                 )
 
@@ -651,7 +649,7 @@ def rules_create_suppression_rule(
 
             if entity_prefix not in entity_prefixes:  # pragma: no cover
                 raise BadOptionUsage(
-                    ...,
+                    "pattern",
                     f"'entity' patterns must be formatted 'prefix:pattern', prefix must be in value: {list(entity_prefixes.keys())}",
                 )
 

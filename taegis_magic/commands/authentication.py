@@ -1,17 +1,16 @@
-import inspect
 import logging
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Annotated
 
 import typer
 from taegis_sdk_python._consts import TAEGIS_ENVIRONMENT_URLS
 from taegis_sdk_python.config import get_config, write_config
-from typing_extensions import Annotated
 
 from taegis_magic.commands.configure import AUTH_SECTION, REGIONS_SECTION
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResult
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +29,7 @@ class AuthenticationResult:
 @app.command()
 @tracing
 def login(
-    region: Annotated[Optional[List[str]], typer.Option(help="Taegis Region")] = None,
+    region: Annotated[list[str] | None, typer.Option(help="Taegis Region")] = None,
     use_universal_authentication: Annotated[
         bool,
         typer.Option(
@@ -39,7 +38,7 @@ def login(
     ] = CONFIG[AUTH_SECTION].getboolean("use_universal_authentication", fallback=False),
 ):
     """Log into Taegis environments.  Use '--region all' authenticate each of Taegis environments."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(use_universal_authentication=use_universal_authentication)
 
@@ -63,7 +62,7 @@ def login(
 
     if service.use_universal_authentication:
         print(f"Login for region: {service.authentication_environment}")
-        service.access_token
+        _ = service.access_token
     else:
         if region:
             if "all" in region:
@@ -77,16 +76,15 @@ def login(
             for r in region:
                 print(f"Login for region: {environments[r]}")
                 with service(environment=r):
-                    service.access_token
+                    _ = service.access_token
         else:
             print(f"Login for region: {service.environment}")
-            service.access_token
-
+            _ = service.access_token
     return TaegisResult(
         raw_results=AuthenticationResult(action="login"),
         service="authentication",
         tenant_id=None,
-        region=region,
+        region=", ".join(region) if region else None,
         arguments=arguments,
     )
 
@@ -94,7 +92,7 @@ def login(
 @app.command()
 @tracing
 def logout(
-    region: Annotated[Optional[List[str]], typer.Option(help="Taegis Region")] = None,
+    region: Annotated[list[str] | None, typer.Option(help="Taegis Region")] = None,
     use_universal_authentication: Annotated[
         bool,
         typer.Option(
@@ -103,7 +101,7 @@ def logout(
     ] = CONFIG[AUTH_SECTION].getboolean("use_universal_authentication", fallback=False),
 ):
     """Logout of Taegis environments.  Use '--region all' fully logout of Taegis."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     service = get_service(use_universal_authentication=use_universal_authentication)
 
@@ -150,6 +148,6 @@ def logout(
         raw_results=AuthenticationResult(action="logout"),
         service="authentication",
         tenant_id=None,
-        region=region,
+        region=", ".join(region) if region else None,
         arguments=arguments,
     )

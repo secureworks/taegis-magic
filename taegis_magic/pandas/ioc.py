@@ -1,10 +1,10 @@
 import logging
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
-from typing import Callable, List, Optional
 
 import pandas as pd
 from taegis_sdk_python import GraphQLService
@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 
 
 @tracing
-def normalize_event_count_results(input_: List[EventCountResult]) -> pd.DataFrame:
+def normalize_event_count_results(input_: list[EventCountResult]) -> pd.DataFrame:
     """Normalize event count results into a DataFrame.
 
     Parameters
@@ -120,7 +120,7 @@ def event_count_by_logical_type_paginated(
     service: GraphQLService,
     *,
     arguments: EventAggregationArguments,
-) -> List[EventCountResult]:
+) -> list[EventCountResult]:
     """Get paginated event count by logical type.
 
     Parameters
@@ -153,10 +153,10 @@ def event_count_by_logical_type_paginated(
 def search_ioc_domains(
     service: GraphQLService,
     *,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    tenant_ids: Optional[List[str]] = None,
-) -> Optional[List[EventCountResult]]:
+    tenant_ids: list[str] | None = None,
+) -> list[EventCountResult] | None:
     """Search for domain IOCs.
 
     Parameters
@@ -189,8 +189,8 @@ def search_ioc_domains(
             logical_type=LogicalType.DOMAIN, values=values, operator=Operator.EQUALS
         ),
         tenants_context=TenantsInput(tenant_ids=tenant_ids),
-        earliest=(datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d"),
-        latest=(datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y%m%d"),
+        earliest=(datetime.now(UTC) - timedelta(days=days)).strftime("%Y%m%d"),
+        latest=(datetime.now(UTC) - timedelta(days=1)).strftime("%Y%m%d"),
     )
     results = event_count_by_logical_type_paginated(
         service=service,
@@ -204,10 +204,10 @@ def search_ioc_domains(
 def search_ioc_file_hashes(
     service: GraphQLService,
     *,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    tenant_ids: Optional[List[str]] = None,
-) -> Optional[EventCountResult]:
+    tenant_ids: list[str] | None = None,
+) -> EventCountResult | None:
     """Search for File Hash IOCs.
 
     Parameters
@@ -240,8 +240,8 @@ def search_ioc_file_hashes(
             logical_type=LogicalType.HASH, values=values, operator=Operator.EQUALS
         ),
         tenants_context=TenantsInput(tenant_ids=tenant_ids),
-        earliest=(datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d"),
-        latest=(datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y%m%d"),
+        earliest=(datetime.now(UTC) - timedelta(days=days)).strftime("%Y%m%d"),
+        latest=(datetime.now(UTC) - timedelta(days=1)).strftime("%Y%m%d"),
     )
     results = event_count_by_logical_type_paginated(
         service=service,
@@ -255,10 +255,10 @@ def search_ioc_file_hashes(
 def search_ioc_ip_addresses(
     service: GraphQLService,
     *,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    tenant_ids: Optional[List[str]] = None,
-) -> Optional[EventCountResult]:
+    tenant_ids: list[str] | None = None,
+) -> EventCountResult | None:
     """Search for IP Address IOCs.
 
     Parameters
@@ -291,8 +291,8 @@ def search_ioc_ip_addresses(
             logical_type=LogicalType.IP, values=values, operator=Operator.EQUALS
         ),
         tenants_context=TenantsInput(tenant_ids=tenant_ids),
-        earliest=(datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y%m%d"),
-        latest=(datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y%m%d"),
+        earliest=(datetime.now(UTC) - timedelta(days=days)).strftime("%Y%m%d"),
+        latest=(datetime.now(UTC) - timedelta(days=1)).strftime("%Y%m%d"),
     )
     results = event_count_by_logical_type_paginated(
         service=service,
@@ -306,11 +306,11 @@ def search_ioc_ip_addresses(
 def multi_tenant_ioc_search(
     service: GraphQLService,
     *,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    tenant_ids: Optional[List[str]] = None,
-    search_functions: Optional[Callable] = None,
-) -> List[EventCountResult]:
+    tenant_ids: list[str] | None = None,
+    search_functions: list[Callable] | None = None,
+) -> list[EventCountResult] | None:
     """Search for IOCs across multiple tenants.
 
     Parameters
@@ -356,8 +356,10 @@ def multi_tenant_ioc_search(
             )
             if search_results:
                 results.extend(search_results)
-        except Exception as e:
-            log.error(f"Error during IOC search with {search_function.__name__}: {e}")
+        except Exception as e:  # noqa: BLE001
+            log.error(
+                f"Error during IOC search with {getattr(search_function, '__name__', search_function)}: {e}"
+            )
 
     return results
 
@@ -368,10 +370,10 @@ def regioned_multi_tenant_ioc_search(
     *,
     region: str,
     tenants: pd.DataFrame,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    search_functions: Optional[Callable] = None,
-) -> List[EventCountResult]:
+    search_functions: Callable | None = None,
+) -> list[EventCountResult]:
     """Search for IOCs across multiple tenants by region.
 
     Parameters
@@ -415,9 +417,9 @@ def threaded_multi_tenant_ioc_search(
     service: GraphQLService,
     *,
     tenants: pd.DataFrame,
-    iocs: List[str],
+    iocs: list[str],
     days: int = 30,
-    search_functions: Optional[Callable] = None,
+    search_functions: Callable | None = None,
     **kwargs,
 ) -> pd.DataFrame:
     """Perform a multi-tenant IOC search using threading.
@@ -458,10 +460,9 @@ def threaded_multi_tenant_ioc_search(
     if service.use_universal_authentication is False:
         for region in regions:
             with service(environment=region):
-                service.access_token
+                _ = service.access_token
     else:
-        service.access_token
-
+        _ = service.access_token
     future_results = {}
 
     with ThreadPoolExecutor(**kwargs) as executor:

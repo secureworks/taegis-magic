@@ -1,11 +1,11 @@
 """Custom Subjects API calls."""
 
-from typing import Any, Dict
+from typing import Any
 
 from taegis_sdk_python import GraphQLService
 
 
-def lookup_federated_subject(service: GraphQLService) -> Dict[str, Any]:
+def lookup_federated_subject(service: GraphQLService) -> dict[str, Any]:
     """Federated response for expanding the Subjects API.
 
     Parameters

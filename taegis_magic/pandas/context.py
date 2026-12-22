@@ -1,11 +1,10 @@
 """Context gathering functions."""
 
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
-import numpy as np
 import pandas as pd
 import panel as pn
-from IPython.core.display import display
+from IPython.display import display
 from taegis_sdk_python import GraphQLService
 
 from taegis_magic.pandas.alerts import inflate_raw_events
@@ -228,7 +227,7 @@ def generate_context_queries(
         open_alerts_query = f"""
         FROM alert
         WHERE
-            ({' OR '.join(query_params)}) AND
+            ({" OR ".join(query_params)}) AND
             metadata.title != '{title}' AND
             status = 'OPEN' AND
             investigation_ids IS NULL
@@ -238,7 +237,7 @@ def generate_context_queries(
         resolved_alerts_query = f"""
         FROM alert
         WHERE
-            ({' OR '.join(query_params)}) AND
+            ({" OR ".join(query_params)}) AND
             status != 'OPEN'
         {resolved_alerts_timeframe} | aggregate count by metadata.title, entities, status, resolution_reason
         """
@@ -246,14 +245,14 @@ def generate_context_queries(
         investigations_query = f"""
         FROM alert
         WHERE
-            ({' OR '.join(query_params)}) AND
+            ({" OR ".join(query_params)}) AND
             investigation_ids IS NOT NULL
         {investigations_timeframe} | aggregate count by metadata.title, entities, investigation_ids, status
         """
 
         events_query = f"""
         WHERE
-            ({' OR '.join(query_params)})
+            ({" OR ".join(query_params)})
         {events_timeframe}
         """
 
@@ -279,11 +278,11 @@ def generate_context_queries(
     return df2
 
 
-def get_facet(df: pd.DataFrame, columns: List[str], title: str) -> pn.Card:
+def get_facet(df: pd.DataFrame, columns: list[str], title: str) -> pn.Card:
     for _ in columns.copy():
         try:
             df = (
-                df.groupby(columns)
+                df.groupby(columns)  # ty: ignore[no-matching-overload]
                 .size()
                 .rename("count")
                 .sort_values(ascending=False)
@@ -318,7 +317,7 @@ def get_facet(df: pd.DataFrame, columns: List[str], title: str) -> pn.Card:
 
 
 def display_facets(
-    queries: Dict[str, pd.DataFrame], additional_columns: Optional[List[str]] = None
+    queries: dict[str, pd.DataFrame], additional_columns: list[str] | None = None
 ):
     """Display Card facets for each entity.
 
@@ -373,7 +372,7 @@ def display_facets(
                 .apply(lambda x: x.split(":")[2].split(".")[1])
                 .unique()
             )
-        except Exception:
+        except Exception:  # noqa: BLE001
             schemas = []
 
         for schema in schemas:
@@ -492,9 +491,9 @@ def display_facets(
 
 def add_threat_intel(
     df: pd.DataFrame,
-    correlations: List[Callable],
-    tenant_id: Optional[str] = None,
-    region: Optional[str] = None,
+    correlations: list[Callable],
+    tenant_id: str | None = None,
+    region: str | None = None,
 ) -> pd.DataFrame:
     """Correlate Threat Indicators to logical types.
 
@@ -612,18 +611,12 @@ def add_threat_intel(
     def parse_fields(row, field_map, prefix: str = ""):
         for schema, field_list in field_map.items():
             if schema in row[f"{prefix}resource_id"]:
-                l = list(
-                    set(
-                        [
-                            row[f"{prefix}{field}"]
-                            for field in field_list
-                            if f"{prefix}{field}" in row
-                        ]
-                    )
-                )
-                if np.nan in l:
-                    l.remove(np.nan)
-                return l
+                values = {
+                    row[f"{prefix}{field}"]
+                    for field in field_list
+                    if f"{prefix}{field}" in row
+                }
+                return [v for v in values if not pd.isna(v)]
         return []
 
     df["logicals.ip"] = df.apply(
@@ -657,9 +650,9 @@ def add_threat_intel(
 
 def get_ti_pubs(
     df: pd.DataFrame,
-    indicators: List[str],
-    tenant_id: Optional[str] = None,
-    region: Optional[str] = None,
+    indicators: list[str],
+    tenant_id: str | None = None,
+    region: str | None = None,
 ) -> pd.DataFrame:
     """Correlate Threat Indicators to Threat Intelligence Publications.
 

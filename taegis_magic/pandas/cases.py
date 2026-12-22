@@ -1,9 +1,9 @@
-
 import logging
 
 import pandas as pd
 
 log = logging.getLogger(__name__)
+
 
 def inflate_supported_primary_statues(df: pd.DataFrame) -> pd.DataFrame:
     """Expands `supported_primary_statuses` column of a DataFrame and returns
@@ -21,7 +21,7 @@ def inflate_supported_primary_statues(df: pd.DataFrame) -> pd.DataFrame:
 
     Example
     -------
-    %taegis cases types --assign case_types 
+    %taegis cases types --assign case_types
 
     cases_inflated = case_types.pipe(inflate_supported_primary_statues)
     """
@@ -45,7 +45,9 @@ def inflate_supported_primary_statues(df: pd.DataFrame) -> pd.DataFrame:
                 axis=1,
             )
 
-        log.warning("supported_primary_statuses column contains no data to be inflated.")
+        log.warning(
+            "supported_primary_statuses column contains no data to be inflated."
+        )
         return df
 
     log.warning("Dataframe did not contain a supported_primary_statuses column.")
@@ -68,7 +70,7 @@ def inflate_supported_primary_verdicts(df: pd.DataFrame) -> pd.DataFrame:
 
     Example
     -------
-    %taegis cases types --assign case_types 
+    %taegis cases types --assign case_types
 
     cases_inflated = case_types.pipe(inflate_supported_primary_verdicts)
     """
@@ -92,7 +94,9 @@ def inflate_supported_primary_verdicts(df: pd.DataFrame) -> pd.DataFrame:
                 axis=1,
             )
 
-        log.warning("supported_primary_verdicts column contains no data to be inflated.")
+        log.warning(
+            "supported_primary_verdicts column contains no data to be inflated."
+        )
         return df
 
     log.warning("Dataframe did not contain a supported_primary_verdicts column.")
