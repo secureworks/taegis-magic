@@ -1,7 +1,7 @@
 from taegis_magic.core.service import get_service
 
 
-def has_role(role: str, region: str) -> bool:
+def has_role(role: str, region: str | None) -> bool:
     """Check if the current subject has the specified role."""
 
     with get_service(exclude_deprecated_output=False, environment=region) as service:

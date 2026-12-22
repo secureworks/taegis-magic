@@ -1,7 +1,6 @@
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any
 
 import typer
 from dataclasses_json import dataclass_json
@@ -10,11 +9,11 @@ from taegis_sdk_python.services.trigger_action.types import (
     PlaybookActions,
     PlaybookActionsV2Arguments,
 )
-from typing_extensions import Annotated
 
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResult, TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -26,10 +25,10 @@ app = typer.Typer(help="Taegis Orchestration Commands.")
 class PlaybookActionsNormalizer(TaegisResultsNormalizer):
     """Playbook Actions Normalizer."""
 
-    raw_results: List[PlaybookActions] = field(default_factory=list)
+    raw_results: list[PlaybookActions] = field(default_factory=list)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results."""
         return [asdict(action) for action in self.raw_results]
 
@@ -52,12 +51,12 @@ class PlaybookExecutionNormalizer(TaegisResult):
     )
 
     @property
-    def result(self) -> Dict[str, Any]:
+    def result(self) -> dict[str, Any]:
         """Result."""
         return asdict(self.raw_result)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results."""
         return [self.result]
 
@@ -67,10 +66,10 @@ class PlaybookExecutionNormalizer(TaegisResult):
 class PlaybookExecutionLogsNormalizer(TaegisResultsNormalizer):
     """Playbook Execution Logs Normalizer."""
 
-    raw_results: List[Dict[str, Any]] = field(default_factory=list)
+    raw_results: list[dict[str, Any]] = field(default_factory=list)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results."""
         return self.raw_results
 
@@ -79,15 +78,15 @@ class PlaybookExecutionLogsNormalizer(TaegisResultsNormalizer):
 @tracing
 def list_playbook_actions(
     proactive_response_only: bool = True,
-    page: Optional[int] = 1,
-    per_page: Optional[int] = 50,
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis tenant ID")] = None,
+    page: int | None = 1,
+    per_page: int | None = 50,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis tenant ID")] = None,
 ):
     """
     List Playbook Actions
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
     all_playbooks = []
 
@@ -105,10 +104,10 @@ def list_playbook_actions(
 
         all_playbooks.extend(playbooks.actions)
 
-        if len(playbooks.actions) < per_page:
+        if per_page is not None and len(playbooks.actions) < per_page:
             break
 
-        page += 1
+        page = (page or 1) + 1
 
     results = PlaybookActionsNormalizer(
         service="trigger_action",
@@ -131,20 +130,20 @@ def execute_playbook_action(
         str, typer.Option(help="Target resource ID for the action.")
     ],
     investigation_id: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(help="Investigation ID to associate with the action."),
     ] = None,
     additional_inputs: Annotated[
-        Optional[str], typer.Option(help="Additional inputs for the action.")
+        str | None, typer.Option(help="Additional inputs for the action.")
     ] = None,
-    reason: Annotated[Optional[str], typer.Option(help="Reason for action.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis tenant ID")] = None,
+    reason: Annotated[str | None, typer.Option(help="Reason for action.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis tenant ID")] = None,
 ):
     """
     Execute a Playbook Action
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     input_data = ExecuteActionInput(
@@ -176,13 +175,13 @@ def get_playbook_execution_logs(
     playbook_execution_id: Annotated[
         str, typer.Option(help="Playbook Execution ID to retrieve logs for.")
     ],
-    region: Annotated[Optional[str], typer.Option(help="Taegis region")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis tenant ID")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis tenant ID")] = None,
 ):
     """
     Get Playbook Execution Logs.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     endpoint = "playbookExecutionLogs"

@@ -1,9 +1,6 @@
 """SQLite utilities for NLSearchOutputsV2."""
 
-import json
 import sqlite3
-from datetime import datetime
-from typing import Any, Dict, Optional
 
 import pandas as pd
 from taegis_sdk_python.services.llm_service.types import NLSearchOutputV2
@@ -27,8 +24,6 @@ def read_database(
     pd.DataFrame
         DataFrame representation of the rows in the table
     """
-    db = find_database(database_uri)
-
     df = pd.read_sql("SELECT * FROM llm_queries", con=db)
 
     return df.copy()
@@ -44,7 +39,7 @@ def insert_nl_search_query(database_uri: str, query: str, results: NLSearchOutpu
         INSERT INTO llm_queries VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
         """,
             (
-                results.id,
+                results.id_,
                 query,
                 results.ql,
                 results.reason,

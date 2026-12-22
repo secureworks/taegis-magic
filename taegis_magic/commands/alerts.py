@@ -3,7 +3,7 @@
 import logging
 from dataclasses import asdict, dataclass, field
 from pprint import pprint
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, Any
 
 import typer
 from dataclasses_json import config, dataclass_json
@@ -54,11 +54,11 @@ app = typer.Typer(help="Taegis Alerts Commands.")
 class AlertsResultsNormalizer(TaegisResultsNormalizer):
     """Taegis Alerts Normalizer."""
 
-    raw_results: List[AlertsResponse] = field(default_factory=list)
+    raw_results: list[AlertsResponse] = field(default_factory=list)
     query: str = ""
     is_saved: bool = False
-    _query_id: Optional[str] = None
-    _shareable_url: Optional[str] = None
+    _query_id: str | None = None
+    _shareable_url: str | None = None
 
     def _repr_markdown_(self):
         """Represent as markdown."""
@@ -67,23 +67,29 @@ class AlertsResultsNormalizer(TaegisResultsNormalizer):
         )  # pragma: no test
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         log.debug("Calling AlertsResultsNormalizer.results...")
         if not self.raw_results:
             return []
 
-        if self.raw_results[0].alerts.group_by:
+        first_alerts = self.raw_results[0].alerts
+        if first_alerts and first_alerts.group_by:
             return self.aggregate
 
         return [
-            asdict(alert) for result in self.raw_results or [] for alert in result.alerts.list_ or []
+            asdict(alert)
+            for result in self.raw_results or []
+            if result.alerts
+            for alert in result.alerts.list_ or []
         ]
 
     @property
     def status(self) -> str:
         """Alerts Service results status."""
         log.debug("Calling AlertsResultsNormalizer.status...")
-        return self.raw_results[0].status.value if self.raw_results else "Error"
+        if self.raw_results and self.raw_results[0].status:
+            return self.raw_results[0].status.value
+        return "Error"
 
     @property
     def total_results(self) -> int:
@@ -93,11 +99,8 @@ class AlertsResultsNormalizer(TaegisResultsNormalizer):
             return -1
 
         # This signifies a protobuf error, where 0 results doesn't return a total_results value
-        return (
-            self.raw_results[0].alerts.total_results
-            if self.raw_results[0].alerts.total_results
-            else 0
-        )
+        alerts = self.raw_results[0].alerts
+        return (alerts.total_results or 0) if alerts else 0
 
     @property
     def results_returned(self) -> int:
@@ -119,7 +122,7 @@ class AlertsResultsNormalizer(TaegisResultsNormalizer):
         )
 
     @property
-    def aggregate(self) -> List[Dict[str, Any]]:
+    def aggregate(self) -> list[dict[str, Any]]:
         """
         Taegis Alerts aggregate results parser.
 
@@ -129,19 +132,20 @@ class AlertsResultsNormalizer(TaegisResultsNormalizer):
             List of aggregate results
         """
         log.debug("Calling AlertsResultsNormalizer.aggregate...")
-        if not self.raw_results[0].alerts.group_by:
+        alerts = self.raw_results[0].alerts
+        if not alerts or not alerts.group_by:
             return []
 
-        aggs = []
-        for response in self.raw_results[0].alerts.group_by:
-            agg = {key.key: key.value for key in response.keys}
+        aggs: list[dict[str, Any]] = []
+        for response in alerts.group_by:
+            agg: dict[Any, Any] = {key.key: key.value for key in response.keys or []}
             agg["count"] = response.value
             aggs.append(agg)
 
         return aggs
 
     @property
-    def query_identifier(self) -> Optional[str]:
+    def query_identifier(self) -> str | None:
         """Alerts Service Query Identifier."""
         log.debug("Calling AlertsResultsNormalizer.query_identifier...")
         if not self.raw_results:
@@ -183,7 +187,7 @@ class AlertsResultsNormalizer(TaegisResultsNormalizer):
         )
 
         self._shareable_url = (
-            f'{service.core.sync_url.replace("api.", "")}/share/{result.id_}'
+            f"{service.core.sync_url.replace('api.', '')}/share/{result.id_}"
         )
         return self._shareable_url
 
@@ -195,7 +199,7 @@ class CustomAuxiliaryEvent(AuxiliaryEvent):
     to take advantage of GQL federated services.
     """
 
-    event_data: Optional[Dict[str, Any]] = field(
+    event_data: dict[str, Any] | None = field(
         default=None, metadata=config(field_name="event_data")
     )
 
@@ -205,7 +209,7 @@ class CustomAuxiliaryEvent(AuxiliaryEvent):
 class CustomAlert2(Alert2):
     """My Custom Alert2."""
 
-    event_ids: Optional[List[CustomAuxiliaryEvent]] = field(
+    event_ids: list[CustomAuxiliaryEvent] | None = field(
         default=None, metadata=config(field_name="event_ids")
     )
 
@@ -215,7 +219,7 @@ class CustomAlert2(Alert2):
 class CustomAlertsList(AlertsList):
     """My Custom AlertsList."""
 
-    list_: Optional[list[CustomAlert2]] = field(
+    list_: list[CustomAlert2] | None = field(
         default=None, metadata=config(field_name="list")
     )
 
@@ -225,7 +229,7 @@ class CustomAlertsList(AlertsList):
 class CustomAlertsResponse(AlertsResponse):
     """My Custom AlertsResponse."""
 
-    alerts: Optional[CustomAlertsList] = field(
+    alerts: CustomAlertsList | None = field(
         default=None, metadata=config(field_name="alerts")
     )
 
@@ -244,7 +248,7 @@ def alerts_service_search_with_events(
         output=build_output_string(CustomAlertsResponse),
     )
     if result is not None:
-        return CustomAlertsResponse.from_dict(result.get(endpoint))
+        return CustomAlertsResponse.from_dict(result.get(endpoint))  # ty: ignore[missing-attribute]
     raise GraphQLNoRowsInResultSetError("for query alertsServiceSearch")
 
 
@@ -261,16 +265,16 @@ def alerts_service_poll_with_events(
         output=build_output_string(CustomAlertsResponse),
     )
     if result is not None:
-        return CustomAlertsResponse.from_dict(result.get(endpoint))
+        return CustomAlertsResponse.from_dict(result.get(endpoint))  # ty: ignore[missing-attribute]
     raise GraphQLNoRowsInResultSetError("for custom query alertsServicePoll")
 
 
 def _search_single_tenant(
     cell: str,
-    region: Optional[str],
-    tenant_id: Optional[str],
+    region: str | None,
+    tenant_id: str | None,
     limit: int,
-    graphql_output: Optional[str],
+    graphql_output: str | None,
     ai: bool = False,
     database: str = ":memory:",
 ) -> AlertsResultsNormalizer:
@@ -332,7 +336,7 @@ def _search_single_tenant(
                             part_id=part,
                         ),
                     )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 log.error(
                     f"Cannot retrieve results for search_id:{search_id}:{part}::{exc}"
                 )
@@ -342,9 +346,11 @@ def _search_single_tenant(
             if isinstance(response, AlertsResponse) and response.alerts is not None:
                 poll_responses.append(response)
                 # CX-92571 work around
-                if sum(len(response.alerts.list_) for response in poll_responses) >= int(
-                    limit
-                ):
+                if sum(
+                    len(response.alerts.list_ or [])
+                    for response in poll_responses
+                    if response.alerts
+                ) >= int(limit):
                     break
 
     return AlertsResultsNormalizer(
@@ -366,17 +372,17 @@ def _search_single_tenant(
 @app.command()
 @tracing
 def search(
-    cell: Optional[str] = None,
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    cell: str | None = None,
+    region: str | None = None,
+    tenant: str | None = None,
     limit: int = 10000,
-    graphql_output: Optional[str] = None,
+    graphql_output: str | None = None,
     track: Annotated[bool, typer.Option()] = CONFIG[QUERIES_SECTION].getboolean(
         "track", fallback=False
     ),
     database: Annotated[str, typer.Option()] = ":memory:",
     ai: Annotated[bool, typer.Option()] = False,
-) -> Optional[AlertsResultsNormalizer]:
+) -> TaegisResultsNormalizer:
     """
     Search Taegis Alerts service.
 
@@ -410,8 +416,8 @@ def search(
 @tracing
 def history(
     id_: Annotated[str, typer.Option("--id", help="Alert ID")],
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis Tenant ID")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis Tenant ID")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region")] = None,
 ) -> TaegisResults:
     """Retrieve Alert history by ID."""
     service = get_service(tenant_id=tenant, environment=region)

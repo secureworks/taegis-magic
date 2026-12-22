@@ -98,7 +98,7 @@ def lookup_evidence(df: pd.DataFrame, region: str) -> pd.DataFrame:
                             ),
                         ]
                     )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     log.error(f"Error retrieving alerts for tenant {tenant_id}: {e}")
                     log.error(f"Alerts list: {chunk}")
 
@@ -130,7 +130,7 @@ def lookup_evidence(df: pd.DataFrame, region: str) -> pd.DataFrame:
                             to_dataframe([asdict(event) for event in events]),
                         ]
                     )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     log.error(f"Error retrieving events for tenant {tenant_id}: {e}")
                     log.error(f"Events list: {chunk}")
 
@@ -164,7 +164,7 @@ def lookup_evidence(df: pd.DataFrame, region: str) -> pd.DataFrame:
                             to_dataframe([asdict(query) for query in queries.queries]),
                         ]
                     )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     log.error(f"Error retrieving queries for tenant {tenant_id}: {e}")
                     log.error(f"Queries list: {chunk}")
 

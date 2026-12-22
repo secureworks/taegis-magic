@@ -2,7 +2,7 @@
 
 import logging
 from dataclasses import asdict
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 from taegis_sdk_python.services.tenants.types import TenantsQuery
@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 
 def inflate_environments(
-    df: pd.DataFrame, columns: Optional[List[str]] = None
+    df: pd.DataFrame, columns: list[str] | None = None
 ) -> pd.DataFrame:
     """Inflate environments to columns.
 
@@ -50,7 +50,7 @@ def inflate_environments(
     if not environment_column:
         raise ValueError(f"{columns} columns not found in DataFrame")
 
-    def environments_to_dict(environments: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def environments_to_dict(environments: list[dict[str, Any]]) -> dict[str, Any]:
         """Flatten environments array to dictionary key value pairs."""
         env_dict = {}
         for environment in environments:
@@ -81,8 +81,8 @@ def inflate_environments(
 
 
 def lookup_first_environment(
-    df: pd.DataFrame, columns: Optional[List[str]] = None
-) -> pd.Series:
+    df: pd.DataFrame, columns: list[str] | None = None
+) -> pd.Series | pd.DataFrame:
     """Look up the first enabled environment in the DataFrame.
 
     Parameters
@@ -112,7 +112,7 @@ def lookup_first_environment(
     if not environment_column:
         raise ValueError(f"{columns} columns not found in DataFrame")
 
-    def first_environment(environments: List[Dict[str, Any]]) -> Optional[str]:
+    def first_environment(environments: list[dict[str, Any]]) -> str | None:
         """Retun the first enabled environment name.
 
         Parameters
@@ -144,7 +144,7 @@ def lookup_first_environment(
 
 
 def lookup_tenants(
-    df: pd.DataFrame, region: str, tenant_id_column: Optional[str] = None
+    df: pd.DataFrame, region: str, tenant_id_column: str | None = None
 ) -> pd.DataFrame:
     """Look up tenants and correlate to the input dataframe.
 

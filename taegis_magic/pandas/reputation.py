@@ -1,7 +1,6 @@
 """Pandas functions for Reputation lookups in Event and Alert DataFrames."""
 
 import logging
-from typing import Dict, List, Optional
 
 import pandas as pd
 from taegis_sdk_python.services.threat_context.types import (
@@ -57,7 +56,7 @@ HASH_FIELDS = [
 ]
 
 
-def _existing_columns(df: pd.DataFrame, fields: List[str]) -> List[str]:
+def _existing_columns(df: pd.DataFrame, fields: list[str]) -> list[str]:
     """Resolve fields to dataframe columns.
 
     A field resolves to itself if present, otherwise to `event_data.<field>`
@@ -74,27 +73,23 @@ def _existing_columns(df: pd.DataFrame, fields: List[str]) -> List[str]:
 
 def _as_indicator_series(series: pd.Series) -> pd.Series:
     """Strip strings and null out everything that isn't a non-empty string."""
-    return series.map(
-        lambda x: x.strip() if isinstance(x, str) and x.strip() else None
-    )
+    return series.map(lambda x: x.strip() if isinstance(x, str) and x.strip() else None)
 
 
-def _lookup_indicators(
-    indicators: List[str], region: Optional[str]
-) -> Dict[str, dict]:
+def _lookup_indicators(indicators: list[str], region: str | None) -> dict[str, dict]:
     """Run indicators against the reputation query in chunks.
 
     Returns a mapping of indicator to its flattened reputation result.
     """
     service = get_service(environment=region)
-    results: Dict[str, dict] = {}
+    results: dict[str, dict] = {}
 
     for chunk in chunk_list(indicators, REPUTATION_CHUNK_SIZE):
         try:
             response = service.threat_context.query.reputation(
                 indicators=[ThreatContextIndicatorInput(indicator=x) for x in chunk]
             )
-        except Exception as exc:  # pylint: disable=broad-except
+        except Exception as exc:  # pylint: disable=broad-except  # noqa: BLE001
             log.warning(
                 "Reputation lookup failed for %s indicators: %s", len(chunk), exc
             )
@@ -113,13 +108,13 @@ def _lookup_indicators(
 
 def lookup_reputation(
     df: pd.DataFrame,
-    ip_columns: Optional[List[str]] = None,
-    domain_columns: Optional[List[str]] = None,
-    hash_columns: Optional[List[str]] = None,
-    additional_ip_columns: Optional[List[str]] = None,
-    additional_domain_columns: Optional[List[str]] = None,
-    additional_hash_columns: Optional[List[str]] = None,
-    region: Optional[str] = None,
+    ip_columns: list[str] | None = None,
+    domain_columns: list[str] | None = None,
+    hash_columns: list[str] | None = None,
+    additional_ip_columns: list[str] | None = None,
+    additional_domain_columns: list[str] | None = None,
+    additional_hash_columns: list[str] | None = None,
+    region: str | None = None,
 ) -> pd.DataFrame:
     """Add Taegis reputation data for IP, domain and hash columns to a dataframe.
 
@@ -169,7 +164,7 @@ def lookup_reputation(
     if hash_columns is None:
         hash_columns = _existing_columns(df, HASH_FIELDS)
 
-    columns: List[str] = []
+    columns: list[str] = []
     for column in [
         *ip_columns,
         *(additional_ip_columns or []),

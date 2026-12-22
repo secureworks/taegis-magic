@@ -1,6 +1,5 @@
 """Taegis Magic investigations commands."""
 
-import inspect
 import logging
 import mimetypes
 import re
@@ -10,7 +9,7 @@ from enum import Enum
 from itertools import product
 from pathlib import Path
 from textwrap import dedent
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 import requests
 import typer
@@ -78,7 +77,7 @@ from taegis_magic.core.normalizer import (
     TaegisResultsNormalizer,
 )
 from taegis_magic.core.service import get_service
-from taegis_magic.core.utils import remove_output_node
+from taegis_magic.core.utils import caller_locals, remove_output_node
 
 log = logging.getLogger(__name__)
 
@@ -141,8 +140,8 @@ class InsertSearchQueryNormalizer:
 class CasesSearchResultsNormalizer(TaegisResultsNormalizer):
     """Case search results normalizer."""
 
-    raw_results: Optional[Any] = None
-    _shareable_url: Optional[list[str]] = field(default_factory=list)
+    raw_results: Any | None = None
+    _shareable_url: list[str | None] = field(default_factory=list)
 
     def __post_init__(self):
         self._shareable_url = [None for _ in range(self.results_returned)]
@@ -185,8 +184,8 @@ class CasesSearchResultsNormalizer(TaegisResultsNormalizer):
 
         case = self.results[index]
 
-        if self._shareable_url[index]:
-            return self._shareable_url[index]
+        if cached_url := self._shareable_url[index]:
+            return cached_url
 
         service = get_service(environment=self.region, tenant_id=self.tenant_id)
 
@@ -198,10 +197,11 @@ class CasesSearchResultsNormalizer(TaegisResultsNormalizer):
             )
         )
 
-        self._shareable_url[index] = (
+        url = (
             service.investigations.sync_url.replace("api.", "") + f"/share/{result.id_}"
         )
-        return self._shareable_url[index]
+        self._shareable_url[index] = url
+        return url
 
 
 @dataclass_json
@@ -212,7 +212,7 @@ class CasesCreatedResultsNormalizer(TaegisResultsNormalizer):
     raw_results: Any = field(default_factory=lambda: Case())
     dry_run: bool = False
 
-    _shareable_url: Optional[str] = None
+    _shareable_url: str | None = None
 
     @property
     def results(self):
@@ -264,7 +264,7 @@ class CasesCreatedResultsNormalizer(TaegisResultsNormalizer):
                 f"""
                 | Case ID  | Short ID                | Title                | Type                | Share Link           |
                 | -------- | ----------------------- | -------------------- | ------------------- | -------------------- |
-                | {case_id} | {short_id} | {title} | {case_type.title} | {self.shareable_url} |
+                | {case_id} | {short_id} | {title} | {getattr(case_type, "title", None)} | {self.shareable_url} |
                 """
             )
 
@@ -299,25 +299,24 @@ class CasesCreatedResultsNormalizer(TaegisResultsNormalizer):
 @dataclass_json
 @dataclass(order=True, eq=True, frozen=True)
 class TaegisMagicCase(Case):
-    contributor_subjects: Optional[list[FederatedSubject]] = field(
+    contributor_subjects: list[FederatedSubject] | None = field(
         default=None, metadata=config(field_name="contributorSubjects")
     )
-    assignee_subject: Optional[FederatedSubject] = field(
+    assignee_subject: FederatedSubject | None = field(
         default=None, metadata=config(field_name="assigneeSubject")
     )
-    created_by_subject: Optional[FederatedSubject] = field(
+    created_by_subject: FederatedSubject | None = field(
         default=None, metadata=config(field_name="createdBySubject")
     )
-    updated_by_subject: Optional[FederatedSubject] = field(
+    updated_by_subject: FederatedSubject | None = field(
         default=None, metadata=config(field_name="updatedBySubject")
     )
-
 
 
 @dataclass_json
 @dataclass(order=True, eq=True, frozen=True)
 class TaegisMagicCases(Cases):
-    cases: Optional[list[TaegisMagicCase]]  = field(
+    cases: list[TaegisMagicCase] | None = field(
         default=None, metadata=config(field_name="cases")
     )
 
@@ -327,12 +326,12 @@ def build_create_case_input(
     title: str,
     key_findings: Path,
     severity: CasePriority,
-    type_id: Optional[str],
-    primary_status_id: Optional[str],
+    type_id: str | None,
+    primary_status_id: str | None,
     assignee_id: str,
-    alerts: Optional[list[str]],
-    events: Optional[list[str]],
-    search_queries: Optional[list[str]],
+    alerts: list[str] | None,
+    events: list[str] | None,
+    search_queries: list[str] | None,
 ) -> CreateCaseInput:
     """Build a Taegis SDK CreateCaseInput from the CLI arguments."""
     return CreateCaseInput(
@@ -370,13 +369,11 @@ def federated_case_create(
         output=output,
     )
     if result.get(endpoint) is not None:
-        return TaegisMagicCase.from_dict(result.get(endpoint))
+        return TaegisMagicCase.from_dict(result.get(endpoint))  # ty: ignore[missing-attribute]
     raise GraphQLNoRowsInResultSetError("for mutation createCase")
 
 
-def federated_cases_search(
-    service, arguments: CasesArguments
-) -> TaegisMagicCases:
+def federated_cases_search(service, arguments: CasesArguments) -> TaegisMagicCases:
     """cases returns a list of cases matching the provided arguments."""
     endpoint = "cases"
 
@@ -388,7 +385,7 @@ def federated_cases_search(
         output=build_output_string(TaegisMagicCases),
     )
     if result.get(endpoint) is not None:
-        return TaegisMagicCases.from_dict(result.get(endpoint))
+        return TaegisMagicCases.from_dict(result.get(endpoint))  # ty: ignore[missing-attribute]
     raise GraphQLNoRowsInResultSetError("for query cases")
 
 
@@ -396,20 +393,20 @@ def federated_cases_search(
 @tracing
 def case_types(
     transition_from_id: Annotated[
-        Optional[str], typer.Option(help="Filter types by transition source.")
+        str | None, typer.Option(help="Filter types by transition source.")
     ] = None,
     case_id: Annotated[
-        Optional[str], typer.Option(help="Filter types for a case.")
+        str | None, typer.Option(help="Filter types for a case.")
     ] = None,
     tenant: Annotated[
-        Optional[str], typer.Option(help="Taegis Tenant Identifier.")
+        str | None, typer.Option(help="Taegis Tenant Identifier.")
     ] = None,
     region: Annotated[
-        Optional[str], typer.Option(help="Taegis Region Identifier.")
+        str | None, typer.Option(help="Taegis Region Identifier.")
     ] = None,
 ) -> TaegisResults:
     """List available case types."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     output = build_output_string(CaseTypes)
@@ -437,26 +434,26 @@ def case_types(
 @tracing
 def case_secondary_statuses(
     type_id: Annotated[
-        Optional[str], typer.Option(help="Filter statuses by case type.")
+        str | None, typer.Option(help="Filter statuses by case type.")
     ] = None,
     primary_status_id: Annotated[
-        Optional[str], typer.Option(help="Filter statuses by primary status.")
+        str | None, typer.Option(help="Filter statuses by primary status.")
     ] = None,
     case_id: Annotated[
-        Optional[str], typer.Option(help="Filter statuses for a case.")
+        str | None, typer.Option(help="Filter statuses for a case.")
     ] = None,
     include_automation_statuses: Annotated[
         bool, typer.Option(help="Include automation-only statuses.")
     ] = False,
     tenant: Annotated[
-        Optional[str], typer.Option(help="Taegis Tenant Identifier.")
+        str | None, typer.Option(help="Taegis Tenant Identifier.")
     ] = None,
     region: Annotated[
-        Optional[str], typer.Option(help="Taegis Region Identifier.")
+        str | None, typer.Option(help="Taegis Region Identifier.")
     ] = None,
 ) -> TaegisResults:
     """List available secondary case statuses."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.investigations2.query.case_secondary_statuses(
@@ -481,7 +478,7 @@ def case_secondary_statuses(
 @tracing
 def evidence_stage(
     evidence_type: Annotated[
-        Optional[InvestigationEvidenceType],
+        InvestigationEvidenceType | None,
         typer.Argument(
             help="InvestigationType; will gather type from DataFrame if not provided."
         ),
@@ -490,18 +487,16 @@ def evidence_stage(
     database: Annotated[
         str, typer.Option(help="Database reference.  Provide a file path or :memory:")
     ] = ":memory:",
-    case_id: Annotated[
-        str, typer.Option(help="Taegis Case Identifier.")
-    ] = "NEW",
+    case_id: Annotated[str, typer.Option(help="Taegis Case Identifier.")] = "NEW",
 ):
     """
     Stage evidence prior to linking to a case.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     df = find_dataframe(dataframe)
     db = find_database(database)
 
-    if evidence_type == evidence_type.All:
+    if evidence_type is None or evidence_type == InvestigationEvidenceType.All:
         if "taegis_magic.evidence_type" not in df.columns:
             raise ValueError(
                 "DataFrame must contain 'taegis_magic.evidence_type' column to stage all evidence types."
@@ -515,10 +510,7 @@ def evidence_stage(
             df["taegis_magic.evidence_type"].unique(), df["case_id"].unique()
         ):
             stage_df = df[
-                (
-                    (df["taegis_magic.evidence_type"] == type_)
-                    & (df["case_id"] == id_)
-                )
+                ((df["taegis_magic.evidence_type"] == type_) & (df["case_id"] == id_))
             ]
 
             type_changes = stage_investigation_evidence(
@@ -531,7 +523,7 @@ def evidence_stage(
             changes.before += type_changes.before
             changes.after += type_changes.after
             changes.difference += type_changes.difference
-            log.debug(f"Staged evidence type ({type_}): {changes.to_json()}")
+            log.debug(f"Staged evidence type ({type_}): {changes.to_json()}")  # ty: ignore[missing-attribute]
     else:
         changes = stage_investigation_evidence(df, db, evidence_type, case_id)
 
@@ -555,22 +547,20 @@ def evidence_unstage(
         str,
         typer.Option(help="Local database file.  Use :memory: for in-memory database."),
     ] = ":memory:",
-    case_id: Annotated[
-        str, typer.Option(help="Case Identifier.")
-    ] = "NEW",
+    case_id: Annotated[str, typer.Option(help="Case Identifier.")] = "NEW",
 ):
     """
     Remove staged evidence prior to linking to a case.
     """
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     df = find_dataframe(dataframe)
     db = find_database(database)
 
     df["case_id"].fillna(case_id, inplace=True)
 
-    if evidence_type == evidence_type.All:
+    if evidence_type is None or evidence_type == InvestigationEvidenceType.All:
         if "taegis_magic.evidence_type" not in df.columns:
             raise ValueError(
                 "DataFrame must contain 'taegis_magic.evidence_type' column to unstage all evidence types."
@@ -584,10 +574,7 @@ def evidence_unstage(
             df["taegis_magic.evidence_type"].unique(), df["case_id"].unique()
         ):
             stage_df = df[
-                (
-                    (df["taegis_magic.evidence_type"] == type_)
-                    & (df["case_id"] == id_)
-                )
+                ((df["taegis_magic.evidence_type"] == type_) & (df["case_id"] == id_))
             ]
 
             type_changes = unstage_investigation_evidence(
@@ -600,11 +587,9 @@ def evidence_unstage(
             changes.before += type_changes.before
             changes.after += type_changes.after
             changes.difference += type_changes.difference
-            log.debug(f"Staged evidence type ({type_}): {changes.to_json()}")
+            log.debug(f"Staged evidence type ({type_}): {changes.to_json()}")  # ty: ignore[missing-attribute]
     else:
-        changes = unstage_investigation_evidence(
-            df, db, evidence_type, case_id
-        )
+        changes = unstage_investigation_evidence(df, db, evidence_type, case_id)
 
     return InvestigationEvidenceNormalizer(
         raw_results=changes,
@@ -622,17 +607,15 @@ def evidence_clear(
         str,
         typer.Option(help="Local database file.  Use :memory: for in-memory database."),
     ] = ":memory:",
-    case_id: Annotated[
-        str, typer.Option(help="Case Identifier.")
-    ] = "NEW",
+    case_id: Annotated[str, typer.Option(help="Case Identifier.")] = "NEW",
     tenant: Annotated[
-        Optional[str], typer.Option(help="Taegis Tenant Identifier.")
+        str | None, typer.Option(help="Taegis Tenant Identifier.")
     ] = None,
 ):
     """
     Clear all currently staged evidence.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     db = find_database(database)
 
     for evidence_type in InvestigationEvidenceType:
@@ -643,9 +626,7 @@ def evidence_clear(
             investigation_id=case_id,
         )
         log.debug(f"Found evidence type ({evidence_type}): {df.to_markdown()}")
-        changes = unstage_investigation_evidence(
-            df, db, evidence_type, case_id
-        )
+        changes = unstage_investigation_evidence(df, db, evidence_type, case_id)
         log.debug(f"Unstaged evidence: {changes.to_json()}")
 
     df = read_database(
@@ -667,15 +648,15 @@ def evidence_clear(
 @cases_evidence.command(name="show")
 @tracing
 def evidence_show(
-    evidence_type: Optional[InvestigationEvidenceType] = None,
+    evidence_type: InvestigationEvidenceType | None = None,
     database: str = ":memory:",
-    case_id: Optional[str] = None,
-    tenant: Optional[str] = None,
+    case_id: str | None = None,
+    tenant: str | None = None,
 ):
     """
     Show currently staged evidence.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     db = find_database(database)
     df = read_database(
         db,
@@ -705,7 +686,7 @@ def create(
     ] = "security_case",
     primary_status_id: Annotated[
         str, typer.Option(help="Case Primary Status Identifier.")
-    ] = 'open',
+    ] = "open",
     priority: Annotated[
         CasePriority, typer.Option(help="Case Priority.")
     ] = CasePriority.MEDIUM,
@@ -727,11 +708,11 @@ def create(
             help="Setting to true only prints parameters. API call is not submitted."
         ),
     ] = False,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Context ID.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Context ID.")] = None,
 ):
     """Create a new case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     alerts = None
@@ -744,7 +725,6 @@ def create(
 
     type_id = case_type.id_
     primary_status_id = case_status.id_
-
 
     if database:
         evidence = get_investigation_evidence(database, service.tenant_id, "NEW")
@@ -805,11 +785,11 @@ def evidence_append(
     use_new: Annotated[
         bool, typer.Option(help="Use NEW case id for evidence.")
     ] = False,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Context ID.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Context ID.")] = None,
 ):
     """Append evidence to an existing case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     if not database:
         raise ValueError("Database must be provided to append evidence.")
 
@@ -864,11 +844,11 @@ def evidence_remove(
     use_new: Annotated[
         bool, typer.Option(help="Use NEW case id for evidence.")
     ] = False,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Context ID.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Context ID.")] = None,
 ):
     """Remove evidence from an existing case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     if not database:
         raise ValueError("Database must be provided to remove evidence.")
 
@@ -914,13 +894,13 @@ def evidence_remove(
 @app.command()
 @tracing
 def search(
-    cell: Optional[str] = None,
-    limit: Optional[int] = None,
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    cell: str | None = None,
+    limit: int | None = None,
+    region: str | None = None,
+    tenant: str | None = None,
 ):
     """Taegis case search."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     page = 1
@@ -966,7 +946,7 @@ def search(
 
     results.append(cases_results)
 
-    if not limit or cases_results.total_count < limit:
+    if not limit or (cases_results.total_count or 0) < limit:
         limit = cases_results.total_count or 0
 
     while (sum_results := sum(len(result.cases or []) for result in results)) < limit:
@@ -998,19 +978,16 @@ def search(
     return normalized_results
 
 
-
-
-
 @app.command(name="merge")
 @tracing
 def cases_merge(
     source: Annotated[str, typer.Option(help="Source Case ID.")],
     target: Annotated[str, typer.Option(help="Target Case ID.")],
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis Tenant ID.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region ID.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis Tenant ID.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region ID.")] = None,
 ):
     """Merge evidence from one case into another."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     source_case = service.investigations2.query.case(
@@ -1073,15 +1050,15 @@ def cases_merge(
 @cases_search_queries.command(name="add")
 @tracing
 def cases_search_queries_add(
-    query_id: Annotated[Optional[str], typer.Option()],
-    tenant_id: Annotated[Optional[str], typer.Option()],
-    query: Annotated[Optional[str], typer.Option()],
-    results_returned: Annotated[Optional[int], typer.Option()] = 0,
-    total_results: Annotated[Optional[int], typer.Option()] = 0,
-    database: Annotated[Optional[str], typer.Option()] = ":memory:",
+    query_id: Annotated[str, typer.Option()],
+    tenant_id: Annotated[str, typer.Option()],
+    query: Annotated[str, typer.Option()],
+    results_returned: Annotated[int, typer.Option()] = 0,
+    total_results: Annotated[int, typer.Option()] = 0,
+    database: Annotated[str, typer.Option()] = ":memory:",
 ):
     """Add a Taegis investigations search query."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     normalized_results = InsertSearchQueryNormalizer(
         query_identifier=query_id,
         tenant_id=tenant_id,
@@ -1112,7 +1089,7 @@ def cases_search_queries_remove(
     database: Annotated[str, typer.Option()] = ":memory:",
 ):
     """Remove a Taegis investigations search query."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     delete_search_query(database, query_id)
 
     results = list_search_queries(database)
@@ -1134,7 +1111,7 @@ def cases_search_queries_clear(
     database: Annotated[str, typer.Option()] = ":memory:",
 ):
     """Remove all Taegis investigations search queries."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     clear_search_queries(database)
 
     results = list_search_queries(database)
@@ -1156,7 +1133,7 @@ def cases_search_queries_list(
     database: str = ":memory:",
 ):
     """List tracked Taegis investigations search queries."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     results = list_search_queries(database)
 
     normalized_results = DataFrameNormalizer(
@@ -1177,14 +1154,12 @@ def cases_search_queries_stage(
     case_id: Annotated[str, typer.Option()] = "NEW",
 ):
     """Stage Taegis case search queries to attach to a case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     results = list_search_queries(database)
 
     db = find_database(database)
 
-    stage_investigation_evidence(
-        results, db, InvestigationEvidenceType.Query, case_id
-    )
+    stage_investigation_evidence(results, db, InvestigationEvidenceType.Query, case_id)
 
     clear_search_queries(database)
 
@@ -1203,11 +1178,11 @@ def cases_search_queries_stage(
 @tracing
 def cases_attachment_list(
     case_id: Annotated[str, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """List file attachments for a given case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     page = 1
@@ -1252,11 +1227,11 @@ def cases_attachment_list(
 @tracing
 def cases_attachment_get(
     file_id: Annotated[str, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Get a file attachment."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.investigations2.query.case_file(
@@ -1280,11 +1255,11 @@ def cases_attachment_get(
 @tracing
 def cases_attachment_remove(
     file_id: Annotated[str, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Delete file attachment."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.investigations2.mutation.delete_case_file(
@@ -1319,11 +1294,11 @@ def cases_attachment_upload(
             resolve_path=True,
         ),
     ],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Upload file attachment."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     file_input = StartCaseFileUploadInput(
@@ -1334,9 +1309,7 @@ def cases_attachment_upload(
     )
     log.debug(file_input)
 
-    results = service.investigations2.mutation.start_case_file_upload(
-        input_=file_input
-    )
+    results = service.investigations2.mutation.start_case_file_upload(input_=file_input)
     log.debug(results)
 
     with file.open("rb") as f:
@@ -1377,12 +1350,12 @@ def cases_attachment_download(
         str,
         typer.Option(),
     ],
-    save_as: Annotated[Optional[str], typer.Option()] = None,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    save_as: Annotated[str | None, typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Get a file attachment."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.investigations2.query.case_file(
@@ -1424,11 +1397,11 @@ def cases_attachment_download(
 @tracing
 def cases_comments_list(
     case_id: Annotated[str, typer.Option(help="Case Identifier.")],
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Identifier.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Identifier.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
 ):
     """List comments for a case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     page = 1
@@ -1476,16 +1449,16 @@ def cases_comments_add(
         bool, typer.Option(help="Mark comment as internal. For partner use only.")
     ] = False,
     mention: Annotated[
-        Optional[list[str]],
+        list[str] | None,
         typer.Option(
             help="Mention a user, may use @me, @partner or @tenant for quick reference.  May be used multiple times."
         ),
     ] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Identifier.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Identifier.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
 ):
     """Add a comment to a case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     for m in mention or []:
@@ -1521,16 +1494,16 @@ def cases_comments_update(
         bool, typer.Option(help="Mark comment as read. For partner use only.")
     ] = False,
     mention: Annotated[
-        Optional[list[str]],
+        list[str] | None,
         typer.Option(
             help="Mention a user, may use @me, @partner or @tenant for quick reference.  May be used multiple times."
         ),
     ] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Identifier.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Identifier.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
 ):
     """Update a comment on a case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     for m in mention or []:
@@ -1561,11 +1534,11 @@ def cases_comments_update(
 @tracing
 def cases_comments_remove(
     comment_id: Annotated[str, typer.Option(help="Comment Identifier.")],
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant Identifier.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Region Identifier.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant Identifier.")] = None,
+    region: Annotated[str | None, typer.Option(help="Region Identifier.")] = None,
 ):
     """Remove a comment from a case."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.investigations2.mutation.delete_case_comment(

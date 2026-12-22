@@ -7,7 +7,6 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from functools import reduce
 from textwrap import dedent
-from typing import List, Optional
 
 import pandas as pd
 from dataclasses_json import dataclass_json
@@ -19,7 +18,7 @@ from taegis_sdk_python.services.investigations2.types import (
 )
 from taegis_sdk_python.utils import remove_output_node
 
-from taegis_magic.commands.utils._database import find_database, find_dataframe
+from taegis_magic.commands.utils._database import find_database, find_dataframe  # noqa: F401
 from taegis_magic.core.graphql.subjects import lookup_federated_subject
 from taegis_magic.core.normalizer import TaegisResultsNormalizer
 from taegis_magic.core.utils import get_tenant_id_column
@@ -42,7 +41,7 @@ class InvestigationEvidenceChanges:
     """Taegis Investigation Evidence Changes."""
 
     action: str
-    evidence_type: InvestigationEvidenceType
+    evidence_type: InvestigationEvidenceType | str
     investigation_id: str
     before: int = 0
     after: int = 0
@@ -56,9 +55,9 @@ class InvestigationEvidence:
 
     tenant_id: str
     investigation_id: str
-    alerts: Optional[List[str]] = None
-    events: Optional[List[str]] = None
-    search_queries: Optional[List[str]] = None
+    alerts: list[str] | None = None
+    events: list[str] | None = None
+    search_queries: list[str] | None = None
 
 
 @dataclass_json
@@ -325,9 +324,9 @@ def get_investigation_evidence(
 
 def read_database(
     db: sqlite3.Connection,
-    evidence_type: Optional[InvestigationEvidenceType] = None,
-    tenant_id: Optional[str] = None,
-    investigation_id: Optional[str] = None,
+    evidence_type: InvestigationEvidenceType | None = None,
+    tenant_id: str | None = None,
+    investigation_id: str | None = None,
 ) -> pd.DataFrame:
     """Reads a specific table in the database and
     returns as a pd.DataFrame.
@@ -440,14 +439,16 @@ def lookup_assignee_id(service: GraphQLService, assignee_id: str) -> str:
     if assignee_id == "@me":
         log.debug("Looking up current subject...")
         subject = lookup_federated_subject(service)
-        assignee_id = subject.get("id")
+        subject_id = subject.get("id")
 
-        if not assignee_id:
+        if not subject_id:
             raise ValueError(f"Could not determine Subject ID: {subject}")
 
         if subject.get("identity", {}).get("__typename") == "Client":
             log.debug("Subject is client.  Updating assignee_id with `@clients`...")
-            assignee_id += "@clients"
+            subject_id += "@clients"
+
+        assignee_id = subject_id
 
     elif assignee_id == "@partner":
         log.debug("Looking up partner mention in preferences...")
@@ -495,6 +496,7 @@ def lookup_assignee_id(service: GraphQLService, assignee_id: str) -> str:
 
     return assignee_id
 
+
 def lookup_case_types(service: GraphQLService) -> CaseTypes:
     """Lookup Taegis Case types."""
     output = build_output_string(CaseTypes)
@@ -505,41 +507,46 @@ def lookup_case_types(service: GraphQLService) -> CaseTypes:
 
     return results
 
+
 def seek_case_type(case_types: CaseTypes, name: str):
     """Find case type from id, name or title."""
     name = name.lower()
 
     try:
-        type_ = next(iter(
-            type_ 
-            for type_ in case_types.types or [] 
-            if (
-                type_.id_.lower() == name or 
-                type_.name.lower() == name or 
-                type_.title.lower() == name
+        type_ = next(
+            iter(
+                type_
+                for type_ in case_types.types or []
+                if (
+                    (type_.id_ or "").lower() == name
+                    or (type_.name or "").lower() == name
+                    or (type_.title or "").lower() == name
+                )
             )
-        ))
+        )
     except StopIteration:
         raise ValueError(f"Case Type not found: {name}")
 
     return type_
+
 
 def seek_case_status(case_type: CaseType, name: str):
     """Find case status from id, name or title."""
     name = name.lower()
 
     try:
-        status = next(iter(
-            status 
-            for status in case_type.supported_primary_statuses or [] 
-            if (
-                status.id_.lower() == name or 
-                status.name.lower() == name or 
-                status.title.lower() == name
+        status = next(
+            iter(
+                status
+                for status in case_type.supported_primary_statuses or []
+                if (
+                    (status.id_ or "").lower() == name
+                    or (status.name or "").lower() == name
+                    or (status.title or "").lower() == name
+                )
             )
-        ))
+        )
     except StopIteration:
         raise ValueError(f"Case Status not found: {name}")
-
 
     return status

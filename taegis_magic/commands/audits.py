@@ -1,13 +1,11 @@
 """Taegis Magic audits commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
-from pprint import pprint
-from typing import Any, Dict, List, Optional
+from typing import Annotated
 
 import typer
-from dataclasses_json import config, dataclass_json
+from dataclasses_json import dataclass_json
 from taegis_sdk_python.services.audits.types import (
     AllAuditsInput,
     Audit,
@@ -18,11 +16,11 @@ from taegis_sdk_python.services.audits.types import (
     SortBy,
     SortOrder,
 )
-from typing_extensions import Annotated
 
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +79,7 @@ class TaegisAuditResultNormalizer(TaegisResultsNormalizer):
         str
             Returns number of results.
         """
-        return len(self.raw_results.audits) if self.raw_results else -1
+        return len(self.raw_results.audits or []) if self.raw_results else -1
 
 
 @dataclass_json
@@ -124,18 +122,18 @@ class TaegisAuditEventResultNormalizer(TaegisResultsNormalizer):
         str
             Returns number of results.
         """
-        return len(self.raw_results.audit_events) if self.raw_results else -1
+        return len(self.raw_results.audit_events or []) if self.raw_results else -1
 
 
 @app.command(name="audit")
 @tracing
 def audits_audit(
     audit_id: Annotated[str, typer.Option()],
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Taegis audits get a single audit record."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.audits.query.audit(audit_id=audit_id)
@@ -154,15 +152,15 @@ def audits_audit(
 @app.command(name="all")
 @tracing
 def audits_all(
-    before: Annotated[Optional[str], typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
-    after: Annotated[Optional[str], typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
-    sort_order: Annotated[Optional[SortOrder], typer.Option()] = None,
-    sort_by: Annotated[Optional[SortBy], typer.Option()] = None,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
+    before: Annotated[str | None, typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
+    after: Annotated[str | None, typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
+    sort_order: Annotated[SortOrder | None, typer.Option()] = None,
+    sort_by: Annotated[SortBy | None, typer.Option()] = None,
+    tenant: str | None = None,
+    region: str | None = None,
 ):
     """Get all audits."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.audits.query.all_audits(
@@ -190,36 +188,36 @@ def audits_all(
 @app.command(name="search")
 @tracing
 def audits_search(
-    audit_id: Annotated[Optional[str], typer.Option()] = None,
-    log_type: Annotated[Optional[str], typer.Option()] = None,
-    application: Annotated[Optional[str], typer.Option()] = None,
-    request_type: Annotated[Optional[str], typer.Option()] = None,
-    username: Annotated[Optional[str], typer.Option()] = None,
-    email: Annotated[Optional[str], typer.Option()] = None,
-    source: Annotated[Optional[str], typer.Option()] = None,
-    target_rn: Annotated[Optional[str], typer.Option()] = None,
-    action: Annotated[Optional[str], typer.Option()] = None,
-    event_name: Annotated[Optional[str], typer.Option()] = None,
-    event_desc: Annotated[Optional[str], typer.Option()] = None,
-    trace_id: Annotated[Optional[str], typer.Option()] = None,
-    url: Annotated[Optional[str], typer.Option()] = None,
-    search_by_all: Annotated[Optional[str], typer.Option()] = None,
-    before: Annotated[Optional[str], typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
-    after: Annotated[Optional[str], typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
-    sort_order: Annotated[Optional[SortOrder], typer.Option()] = None,
-    sort_by: Annotated[Optional[SortBy], typer.Option()] = None,
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    audit_id: Annotated[str | None, typer.Option()] = None,
+    log_type: Annotated[str | None, typer.Option()] = None,
+    application: Annotated[str | None, typer.Option()] = None,
+    request_type: Annotated[str | None, typer.Option()] = None,
+    username: Annotated[str | None, typer.Option()] = None,
+    email: Annotated[str | None, typer.Option()] = None,
+    source: Annotated[str | None, typer.Option()] = None,
+    target_rn: Annotated[str | None, typer.Option()] = None,
+    action: Annotated[str | None, typer.Option()] = None,
+    event_name: Annotated[str | None, typer.Option()] = None,
+    event_desc: Annotated[str | None, typer.Option()] = None,
+    trace_id: Annotated[str | None, typer.Option()] = None,
+    url: Annotated[str | None, typer.Option()] = None,
+    search_by_all: Annotated[str | None, typer.Option()] = None,
+    before: Annotated[str | None, typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
+    after: Annotated[str | None, typer.Option(help="YYYY-DD-MMTHH:MM:SSZ")] = None,
+    sort_order: Annotated[SortOrder | None, typer.Option()] = None,
+    sort_by: Annotated[SortBy | None, typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Search for audits."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.audits.query.search_audits(
         AuditSearchInput(
             offset=0,
             limit=10000,
-            id=audit_id,
+            id_=audit_id,
             log_type=log_type,
             application=application,
             request_type=request_type,
@@ -255,11 +253,11 @@ def audits_search(
 @tracing
 def audits_application_events(
     event_type: Annotated[AuditEventEnum, typer.Option()],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """Get event name list."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.audits.query.list_application_events(application=event_type)

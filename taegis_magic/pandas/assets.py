@@ -2,7 +2,6 @@
 
 import logging
 from dataclasses import asdict
-from typing import List, Optional
 
 import pandas as pd
 from taegis_sdk_python import GraphQLService
@@ -22,7 +21,7 @@ log = logging.getLogger(__name__)
 def get_assets(
     service: GraphQLService,
     filter: AssetFilter,
-) -> List[AssetV2]:
+) -> list[AssetV2]:
     """Takes an asset filter to obtain a list of assets
 
     Parameters
@@ -61,7 +60,7 @@ def get_assets(
 
 def assets_from_list(
     service: GraphQLService,
-    asset_list: List[str],
+    asset_list: list[str],
 ):
     """Takes a list of assets and returns a list of AssetV2 objects.
 
@@ -90,7 +89,7 @@ def assets_from_list(
 
 
 def lookup_assets(
-    df: pd.DataFrame, env: Optional[str] = None, region: Optional[str] = None
+    df: pd.DataFrame, env: str | None = None, region: str | None = None
 ) -> pd.DataFrame:
     """Takes a Taegis pandas dataframe that contains host_ids and tenant_ids columns
     and preforms a assetv2 lookup using the Taegis SDK on the unique host_ids.

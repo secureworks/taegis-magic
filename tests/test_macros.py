@@ -1,15 +1,12 @@
 """Tests for taegis_magic.core.macros — Tenant Macro resolution engine."""
 
 from dataclasses import dataclass
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
 
 from taegis_magic.core.macros import (
-    DEFAULT_MACROS_RESOURCE,
-    MACROS_SECTION,
     _build_tenants_queries,
     _fetch_tenant_ids,
     _get_custom_macros_path,
@@ -137,16 +134,16 @@ class TestBuildTenantsQueries:
         queries = _build_tenants_queries(macro_def)
 
         assert len(queries) == 2
-        assert queries[0].subscriptions_match[0].name == "MDR"
-        assert queries[1].subscriptions_match[0].name == "MXDR POC"
+        assert (queries[0].subscriptions_match or [])[0].name == "MDR"
+        assert (queries[1].subscriptions_match or [])[0].name == "MXDR POC"
 
     def test_single_service_produces_single_query(self):
         macro_def = {"services": ["MDR"]}
         queries = _build_tenants_queries(macro_def)
 
         assert len(queries) == 1
-        assert len(queries[0].subscriptions_match) == 1
-        assert queries[0].subscriptions_match[0].name == "MDR"
+        assert len(queries[0].subscriptions_match or []) == 1
+        assert (queries[0].subscriptions_match or [])[0].name == "MDR"
 
     def test_empty_macro_returns_single_empty_query(self):
         queries = _build_tenants_queries({})
@@ -176,7 +173,7 @@ class FakeTenantV4:
 class FakeTenantResults:
     tenants: list
     has_more: bool = False
-    cursor_pos: str = None
+    cursor_pos: str | None = None
     count: int = 0
 
 

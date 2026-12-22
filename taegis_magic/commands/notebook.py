@@ -1,6 +1,5 @@
 import hashlib
 import importlib.resources as pkg_resources
-import inspect
 import logging
 import sys
 import time
@@ -9,9 +8,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from time import sleep
-from typing import List, Optional
+from typing import Annotated, Any
 
 import nbclient
+import nbclient.exceptions
 import pandas as pd
 import papermill
 import typer
@@ -21,7 +21,6 @@ from IPython import get_ipython
 from papermill.iorw import NoDatesSafeLoader, read_yaml_file
 from taegis_sdk_python import GraphQLService
 from taegis_sdk_python.services.notebooks.types import Notebook
-from typing_extensions import Annotated
 
 from taegis_magic.commands.utils.role_checker import has_role
 from taegis_magic.core.cache import (
@@ -43,6 +42,7 @@ from taegis_magic.core.notebook import (
     save_notebook,
 )
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -75,8 +75,8 @@ class NotebookResult:
 @dataclass
 class RemoteNotebookResult:
     success: bool = False
-    message: Optional[str] = None
-    remote_instance_data: Optional[any] = None
+    message: str | None = None
+    remote_instance_data: Any | None = None
 
 
 @dataclass
@@ -112,7 +112,7 @@ class CacheEntryPreview:
 
 @dataclass
 class CacheListResult:
-    entries: List[CacheEntryPreview] = field(default_factory=list)
+    entries: list[CacheEntryPreview] = field(default_factory=list)
 
 
 class LOG_LEVEL(str, Enum):
@@ -152,7 +152,7 @@ def execute(
         ),
     ],
     output_notebook: Annotated[
-        Optional[Path],
+        Path | None,
         typer.Argument(
             exists=False,
             file_okay=True,
@@ -164,7 +164,7 @@ def execute(
         ),
     ] = None,
     parameter: Annotated[
-        Optional[List[str]],
+        list[str] | None,
         typer.Option(
             "--parameter",
             "-p",
@@ -172,7 +172,7 @@ def execute(
         ),
     ] = None,
     parameters_file: Annotated[
-        Optional[List[Path]],
+        list[Path] | None,
         typer.Option(
             "--parameters-file",
             "-f",
@@ -186,7 +186,7 @@ def execute(
         ),
     ] = None,
     parameters_yaml: Annotated[
-        Optional[List[str]],
+        list[str] | None,
         typer.Option(
             "--parameters-yaml",
             "-y",
@@ -216,7 +216,7 @@ def execute(
         ),
     ] = False,
     engine: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
             "--engine",
             help="The execution engine name to use in evaluating the notebook.",
@@ -244,7 +244,7 @@ def execute(
         ),
     ] = False,
     kernel: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
             "--kernel",
             "-k",
@@ -252,7 +252,7 @@ def execute(
         ),
     ] = None,
     language: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
             "--language",
             "-l",
@@ -260,7 +260,7 @@ def execute(
         ),
     ] = None,
     cwd: Annotated[
-        Optional[str],
+        str | None,
         typer.Option(
             "--cwd",
             help="Working directory to run notebook in.",
@@ -284,7 +284,7 @@ def execute(
         LOG_LEVEL, typer.Option("--log-level", help="Log level to use.")
     ] = LOG_LEVEL.INFO,
     stdout_file: Annotated[
-        Optional[typer.FileTextWrite],
+        typer.FileTextWrite | None,
         typer.Option(
             mode="w",
             encoding="utf-8",
@@ -292,7 +292,7 @@ def execute(
         ),
     ] = None,
     stderr_file: Annotated[
-        Optional[typer.FileTextWrite],
+        typer.FileTextWrite | None,
         typer.Option(
             mode="w",
             encoding="utf-8",
@@ -307,7 +307,7 @@ def execute(
         ),
     ] = 60,
     execution_timeout: Annotated[
-        int,
+        int | None,
         typer.Option(
             "--execution-timeout",
             help="Time in seconds to wait for each cell before failing execution (default: forever)",
@@ -317,16 +317,15 @@ def execute(
         bool,
         typer.Option("--report-mode/--no-report-mode", help="Flag for hiding input."),
     ] = False,
-    title: Annotated[Optional[str], typer.Option(help="Investigation Title.")] = None,
-    tenant: Annotated[Optional[str], typer.Option(help="Taegis Tenant ID.")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    title: Annotated[str | None, typer.Option(help="Investigation Title.")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Taegis Tenant ID.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
 ):
     """Execute a Jupyter notebook."""
     if not prepare_only:
         service = get_service(tenant_id=tenant, environment=region)
-        service.access_token
-
-    input_notebook = input_notebook or "-"
+        _ = service.access_token
+    input_notebook = input_notebook or "-"  # ty: ignore[invalid-assignment]
 
     if output_notebook is None:
         stem = input_notebook.stem
@@ -340,7 +339,7 @@ def execute(
         if stem != input_notebook.stem:
             output_notebook = input_notebook.with_name(stem)
 
-    output_notebook = output_notebook or "-"
+    output_notebook = output_notebook or "-"  # ty: ignore[invalid-assignment]
 
     if output_notebook == "-":
         # Save notebook to stdout just once
@@ -418,7 +417,7 @@ def execute(
         sys.exit(138)
 
     """Execute the current notebook."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     return TaegisResult(
         raw_results=NotebookResult(action="execute"),
         service="notebook",
@@ -432,9 +431,9 @@ def execute(
 @tracing
 def generate(input_notebook: Annotated[str, typer.Argument(...)]):
     """Generate a report from the current notebook."""
-    report = generate_report(filename=input_notebook)
+    generate_report(filename=input_notebook)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     return TaegisResult(
         raw_results=NotebookResult(action="generate_report"),
         service="notebook",
@@ -460,7 +459,7 @@ def create(
     ],
 ):
     """Create a Jupyter Notebook to run against Taegis."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     template = pkg_resources.read_text("taegis_magic.templates", "template.ipynb")
 
@@ -514,7 +513,7 @@ def dump(
     name: Annotated[str, typer.Argument(help="Name of the variable to cache.")],
 ):
     """Cache a notebook variable in the current cell's output."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     user_ns = _get_user_ns()
     if name not in user_ns:
@@ -542,7 +541,7 @@ def load(
     name: Annotated[str, typer.Argument(help="Name of the cached variable to load.")],
 ):
     """Load a cached variable into the notebook namespace."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     notebook_fp = _get_notebook_path()
     item = get_variable_cache_item(notebook_fp, name)
@@ -568,7 +567,7 @@ def delete(
     name: Annotated[str, typer.Argument(help="Name of the cached variable to remove.")],
 ):
     """Remove a cached variable from the notebook's saved outputs."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     notebook_fp = _get_notebook_path()
     live_hashes = get_session_variable_cache_hashes(name)
@@ -597,7 +596,7 @@ def delete(
 @tracing
 def clear():
     """Remove all cached variables and clear the output of cache dump cells."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     notebook_fp = _get_notebook_path()
     live_hashes = get_session_variable_cache_hashes()
@@ -637,7 +636,7 @@ def clear():
 @tracing
 def list_cache():
     """List cached variables with their type and a value preview."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
 
     notebook_fp = _get_notebook_path()
     names = list(
@@ -679,7 +678,7 @@ def list_cache():
 @remote.command(name="status")
 @tracing
 def remote_status(
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
     verbose: Annotated[
         bool, typer.Option("--verbose", "-v", help="More detailed information.")
     ] = False,
@@ -688,7 +687,7 @@ def remote_status(
 
     _check_notebook_role(region)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
     status = RemoteNotebookResult()
 
@@ -716,7 +715,7 @@ def remote_status(
 @remote.command(name="create")
 @tracing
 def remote_create(
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
     wait: Annotated[
         bool,
         typer.Option(
@@ -733,7 +732,7 @@ def remote_create(
 
     _check_notebook_role(region)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     result = RemoteNotebookResult()
@@ -743,7 +742,7 @@ def remote_create(
         result.success = True
     except TransportQueryError as e:
         notebook_info = _get_remote_notebook_status(service)
-        if not notebook_info.status == NOTEBOOK_STATUS.UNKNOWN:
+        if notebook_info.status != NOTEBOOK_STATUS.UNKNOWN:
             result.message = f"The user already has a remote notebook instance with status '{notebook_info.status}'"
             result.remote_instance_data = notebook_info
         else:
@@ -768,7 +767,7 @@ def remote_create(
 @remote.command(name="start")
 @tracing
 def remote_start(
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
     wait: Annotated[
         bool,
         typer.Option(
@@ -785,7 +784,7 @@ def remote_start(
 
     _check_notebook_role(region)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
     result = RemoteNotebookResult()
     try:
@@ -793,7 +792,7 @@ def remote_start(
         result.success = True
     except TransportQueryError as e:
         notebook_info = _get_remote_notebook_status(service)
-        if not notebook_info.status == NOTEBOOK_STATUS.UNKNOWN:
+        if notebook_info.status != NOTEBOOK_STATUS.UNKNOWN:
             result.message = f"Command can only be executed if status is in ['{NOTEBOOK_STATUS.STOPPED}', '{NOTEBOOK_STATUS.FAILED}']. Current status is '{notebook_info.status}'."
             result.remote_instance_data = notebook_info
         else:
@@ -822,7 +821,7 @@ def remote_start(
 @remote.command(name="stop")
 @tracing
 def remote_stop(
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
     wait: Annotated[
         bool,
         typer.Option(
@@ -837,7 +836,7 @@ def remote_stop(
 
     _check_notebook_role(region)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
     result = RemoteNotebookResult()
     try:
@@ -845,7 +844,7 @@ def remote_stop(
         result.success = True
     except TransportQueryError as e:
         notebook_info = _get_remote_notebook_status(service)
-        if not notebook_info.status == NOTEBOOK_STATUS.UNKNOWN:
+        if notebook_info.status != NOTEBOOK_STATUS.UNKNOWN:
             result.message = f"Status must be '{NOTEBOOK_STATUS.IN_SERVICE}' to execute command. Current status is: '{notebook_info.status}'"
             result.remote_instance_data = notebook_info
         else:
@@ -874,7 +873,7 @@ def remote_stop(
 @remote.command(name="delete")
 @tracing
 def remote_delete(
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region.")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region.")] = None,
     verbose: Annotated[
         bool, typer.Option("--verbose", "-v", help="More detailed information.")
     ] = False,
@@ -883,7 +882,7 @@ def remote_delete(
 
     _check_notebook_role(region)
 
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region)
 
     result = RemoteNotebookResult()
@@ -892,7 +891,7 @@ def remote_delete(
         result.success = True
     except TransportQueryError as e:
         notebook_info = _get_remote_notebook_status(service)
-        if not notebook_info.status == NOTEBOOK_STATUS.UNKNOWN:
+        if notebook_info.status != NOTEBOOK_STATUS.UNKNOWN:
             result.message = f"Status must be in ['{NOTEBOOK_STATUS.STOPPED}', '{NOTEBOOK_STATUS.FAILED}'] to execute command. Current status is: '{notebook_info.status}'"
             result.remote_instance_data = notebook_info
         else:
@@ -911,7 +910,7 @@ def remote_delete(
     )
 
 
-def _check_notebook_role(region: str):
+def _check_notebook_role(region: str | None):
     if not has_role("notebooks", region):
         print(
             "Current user does not have the notebook role required to access remote notebooks."
@@ -923,6 +922,6 @@ def _get_remote_notebook_status(service: GraphQLService) -> Notebook:
     notebook = Notebook(status=NOTEBOOK_STATUS.UNKNOWN)
     try:
         notebook = service.notebooks.query.notebook()
-    except Exception as exc:
-        log.exception(f"Failed to retrieve remote notebook status: {exc}")
+    except Exception:
+        log.exception("Failed to retrieve remote notebook status")
     return notebook

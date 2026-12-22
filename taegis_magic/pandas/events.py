@@ -3,7 +3,6 @@
 import contextlib
 import json
 import logging
-from typing import List, Optional
 
 import pandas as pd
 
@@ -48,7 +47,7 @@ def convert_event_timestamps(
             df[f"taegis_magic.{column}"] = pd.to_datetime(
                 df[column], errors="ignore", unit="us"
             ).dt.strftime(format_)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(f"Failed to convert timestamp column '{column}': {exc}")
             continue
 
@@ -58,7 +57,7 @@ def convert_event_timestamps(
 
 
 def inflate_original_data(
-    df: pd.DataFrame, original_data_columns: Optional[List[str]] = None
+    df: pd.DataFrame, original_data_columns: list[str] | None = None
 ) -> pd.DataFrame:
     """Takes a DataFrame containing a valid Event original_data column
     and concats the nested JSON blob containing the
@@ -108,7 +107,7 @@ def inflate_original_data(
             [
                 df,
                 pd.json_normalize(
-                    coalesce_columns(df, valid_original_data_columns).apply(load_json)
+                    coalesce_columns(df, valid_original_data_columns).apply(load_json)  # ty: ignore[invalid-argument-type]
                 ).add_prefix("original_data."),
             ],
             axis=1,

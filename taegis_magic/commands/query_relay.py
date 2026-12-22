@@ -3,14 +3,11 @@
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any
 
 import typer
 from dataclasses_json import dataclass_json
 from gql.transport.exceptions import TransportQueryError
-from taegis_magic.core.log import tracing
-from taegis_magic.core.normalizer import TaegisResultsNormalizer
-from taegis_magic.core.service import get_service
 from taegis_sdk_python.services.query_relay.types import (
     EnrichOptions,
     ExecuteQueryRelayInput,
@@ -18,7 +15,10 @@ from taegis_sdk_python.services.query_relay.types import (
     QueryRelayResult,
     QueryRelayStatus,
 )
-from typing_extensions import Annotated
+
+from taegis_magic.core.log import tracing
+from taegis_magic.core.normalizer import TaegisResultsNormalizer
+from taegis_magic.core.service import get_service
 
 try:
     from tqdm.auto import tqdm
@@ -34,7 +34,7 @@ POLL_INTERVAL_SECONDS = 2
 
 def _get_bar(total, desc, unit, disable=False):
     if tqdm is not None:
-        kwargs = dict(desc=desc, unit=unit, disable=disable)
+        kwargs = {"desc": desc, "unit": unit, "disable": disable}
         if total is not None:
             kwargs["total"] = total
         else:
@@ -43,7 +43,7 @@ def _get_bar(total, desc, unit, disable=False):
     return None
 
 
-def _transport_error_details(error: TransportQueryError) -> Dict[str, Any]:
+def _transport_error_details(error: TransportQueryError) -> dict[str, Any]:
     """Extract the first GraphQL error from a transport exception."""
     payload = error.args[0] if error.args else {}
     errors = getattr(error, "errors", None)
@@ -64,18 +64,18 @@ def _transport_error_details(error: TransportQueryError) -> Dict[str, Any]:
 class TaegisQueryRelayNormalizer(TaegisResultsNormalizer):
     """Taegis Query Relay Normalizer."""
 
-    raw_results: List[Dict[str, Any]] = field(default_factory=list)
-    correlation_id: Optional[str] = None
-    status: Optional[str] = None
-    result: Optional[str] = None
-    error_type: Optional[str] = None
-    message: Optional[str] = None
-    code: Optional[str] = None
-    path: Optional[str] = None
+    raw_results: list[dict[str, Any]] = field(default_factory=list)
+    correlation_id: str | None = None
+    status: str | None = None
+    result: str | None = None
+    error_type: str | None = None
+    message: str | None = None
+    code: str | None = None
+    path: str | None = None
     is_error: bool = False
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         return self.raw_results
 
     def _repr_markdown_(self):
@@ -88,15 +88,15 @@ class TaegisQueryRelayNormalizer(TaegisResultsNormalizer):
 def search(
     cell: Annotated[str, typer.Option(help="SQL query to execute")],
     workload: Annotated[
-        Optional[str],
-        typer.Option(help="QEE workload type for Trino cluster routing (optional; QEE falls back to a default when omitted)"),
+        str | None,
+        typer.Option(
+            help="QEE workload type for Trino cluster routing (optional; QEE falls back to a default when omitted)"
+        ),
     ] = None,
     time_range_start: Annotated[
-        Optional[str], typer.Option(help="ISO8601 start time")
+        str | None, typer.Option(help="ISO8601 start time")
     ] = None,
-    time_range_end: Annotated[
-        Optional[str], typer.Option(help="ISO8601 end time")
-    ] = None,
+    time_range_end: Annotated[str | None, typer.Option(help="ISO8601 end time")] = None,
     page_size: Annotated[int, typer.Option(help="Results per page")] = 1000,
     no_enrich_hostname: Annotated[
         bool,
@@ -105,8 +105,8 @@ def search(
             help="Disable host_id to $hostname enrichment (enabled by default)",
         ),
     ] = False,
-    tenant: Annotated[Optional[str], typer.Option(help="Tenant ID")] = None,
-    region: Annotated[Optional[str], typer.Option(help="Taegis Region")] = None,
+    tenant: Annotated[str | None, typer.Option(help="Tenant ID")] = None,
+    region: Annotated[str | None, typer.Option(help="Taegis Region")] = None,
     progress: Annotated[bool, typer.Option(help="Show progress bars")] = True,
 ):
     """Submit a SQL query via Query Relay and return all results."""
@@ -163,7 +163,9 @@ def search(
             code=error.code,
             is_error=True,
         )
-    log.info(f"Query submitted, token: {token}, correlationId: {response.correlation_id}")
+    log.info(
+        f"Query submitted, token: {token}, correlationId: {response.correlation_id}"
+    )
 
     enrich = EnrichOptions(hostname=not no_enrich_hostname)
 
@@ -216,11 +218,14 @@ def search(
 
     # Phase 2: Fetch all pages with progress
     total_rows = poll_response.pages.total if poll_response.pages else None
-    all_rows: List[Dict[str, Any]] = list(poll_response.rows or [])
+    all_rows: list[dict[str, Any]] = list(poll_response.rows or [])
     next_key = poll_response.pages.next_key if poll_response.pages else None
 
     fetch_bar = _get_bar(
-        total=total_rows, desc="Fetching results", unit="rows", disable=not show_progress
+        total=total_rows,
+        desc="Fetching results",
+        unit="rows",
+        disable=not show_progress,
     )
     try:
         if fetch_bar is not None:

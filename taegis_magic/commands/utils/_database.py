@@ -1,12 +1,13 @@
 import sqlite3
+from collections.abc import Hashable
 from contextlib import suppress
 from textwrap import dedent
-from typing import Any, Dict, Hashable, Union
+from typing import Any
 
 import pandas as pd
 
 
-def get_notebook_namespace() -> Union[Dict[Hashable, Any], None]:
+def get_notebook_namespace() -> dict[Hashable, Any] | None:
     """Checks if the program is running within an IPython session
     and, if so, returns the user namespace associated with the
     current session.
@@ -56,7 +57,9 @@ def find_dataframe(reference: str) -> pd.DataFrame:
             df = pd.read_json(reference)
 
     if not isinstance(df, pd.DataFrame):
-        raise ValueError(f"Unable to load DataFrame {reference}")
+        raise ValueError(  # noqa: TRY004
+            f"Unable to load DataFrame {reference}"
+        )
 
     return df
 
@@ -159,7 +162,7 @@ def find_database(database_uri: str) -> sqlite3.Connection:
         db = get_or_create_database(database_uri)
 
     if not isinstance(db, sqlite3.Connection):
-        raise Exception(  # pragma: no cover
+        raise TypeError(  # pragma: no cover
             "Could not establish connection to investigation input database"
         )
 

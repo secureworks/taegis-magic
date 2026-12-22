@@ -1,11 +1,10 @@
 """Taegis Magic clients commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, field
 from enum import Enum
 from pprint import pprint
-from typing import List, Optional, Union
+from typing import Annotated
 
 import typer
 from taegis_sdk_python.services.clients.types import (
@@ -13,11 +12,11 @@ from taegis_sdk_python.services.clients.types import (
     ClientRoleAssignmentInput,
     NewClient,
 )
-from typing_extensions import Annotated
 
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +47,7 @@ ROLE_MAP = {
 class TaegisClientResultsNormalizer(TaegisResultsNormalizer):
     """Taegis Client Results normalizer."""
 
-    raw_results: Union[Client, NewClient] = field(default_factory=lambda: Client())
+    raw_results: Client | NewClient = field(default_factory=lambda: Client())
 
     @property
     def results(self):
@@ -58,7 +57,7 @@ class TaegisClientResultsNormalizer(TaegisResultsNormalizer):
 class TaegisClientsResultsNormalizer(TaegisResultsNormalizer):
     """Taegis Clients Results normalizer."""
 
-    raw_results: List[Client] = field(default_factory=list)
+    raw_results: list[Client] = field(default_factory=list)
 
     @property
     def results(self):
@@ -69,12 +68,12 @@ class TaegisClientsResultsNormalizer(TaegisResultsNormalizer):
 @tracing
 def create(
     app_name: str,
-    tenant: Optional[str] = None,
-    region: Optional[str] = None,
-    role: Optional[List[Roles]] = None,
+    tenant: str | None = None,
+    region: str | None = None,
+    role: list[Roles] | None = None,
 ):
     """Create an OAuth2 client_id and client_secret for non-interactive login."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
     roles = [ROLE_MAP[r.value] for r in role or [Roles.analyst]]
 
@@ -95,11 +94,11 @@ def create(
 @tracing
 def remove(
     client_id: Annotated[str, typer.Argument(help="client UUID or client_id")],
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    region: str | None = None,
+    tenant: str | None = None,
 ):
     """Delete an OAuth2 client_id."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.clients.mutation.delete_client(client_id)
@@ -118,14 +117,14 @@ def remove(
 @app.command()
 @tracing
 def search(
-    name: Optional[str] = None,
-    client_id: Optional[List[str]] = None,
-    role: Optional[List[Roles]] = None,
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    name: str | None = None,
+    client_id: list[str] | None = None,
+    role: list[Roles] | None = None,
+    region: str | None = None,
+    tenant: str | None = None,
 ):
     """Search OAuth2 clients."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
     if role:
         roles = [ROLE_MAP[r.value] for r in role]
@@ -151,11 +150,11 @@ def search(
 @tracing
 def rotate_secret(
     client_id: str,
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    region: str | None = None,
+    tenant: str | None = None,
 ):
     """Rotate secret value for an OAuth2 client."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
 
     results = service.clients.mutation.rotate_client_secret(client_id)
@@ -175,12 +174,12 @@ def rotate_secret(
 @tracing
 def role_append(
     client_id: str,
-    role: Annotated[List[Roles], typer.Option()],
+    role: Annotated[list[Roles], typer.Option()],
     tenant: Annotated[str, typer.Option()],
-    region: Optional[str] = None,
+    region: str | None = None,
 ):
     """Add/Append a role to an OAuth2 client."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
     roles = [ROLE_MAP[r.value] for r in role]
 
@@ -206,12 +205,12 @@ def role_append(
 @tracing
 def role_remove(
     client_id: str,
-    role: Annotated[List[Roles], typer.Option()],
+    role: Annotated[list[Roles], typer.Option()],
     tenant: Annotated[str, typer.Option()],
-    region: Optional[str] = None,
+    region: str | None = None,
 ):
     """Remove a role for an OAuth2 client."""
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(environment=region, tenant_id=tenant)
     roles = [ROLE_MAP[r.value] for r in role]
 

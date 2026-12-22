@@ -3,10 +3,10 @@
 import json
 import logging
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any
 
 import pandas as pd
-from ipydatagrid import DataGrid, HyperlinkRenderer, VegaExpr
+from ipydatagrid import DataGrid, HyperlinkRenderer, VegaExpr  # ty: ignore[import-not-found]
 
 log = logging.getLogger(__name__)
 
@@ -16,14 +16,14 @@ def validate_data_map(value: Any) -> Any:
     if isinstance(value, Enum):
         try:
             return value.value
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.error(f"Error converting Enum ({value}) to value: {e}")
             return "Error"
 
     if isinstance(value, (dict, list)):
         try:
             return json.dumps(value)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log.error(f"Error converting JSON-able ({value}) to value: {e}")
             return "Error"
 
@@ -34,10 +34,10 @@ def data_grid(
     df: pd.DataFrame,
     *,
     auto_fit_columns: bool = True,
-    auto_fit_params: Optional[Dict[str, Any]] = None,
+    auto_fit_params: dict[str, Any] | None = None,
     validate_data: bool = True,
     editable: bool = True,
-    limit: Optional[int] = 1000,
+    limit: int | None = 1000,
     **kwargs,
 ) -> DataGrid:
     """Default configurations for an ipydatagrid widget.

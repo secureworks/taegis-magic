@@ -29,16 +29,18 @@ from taegis_magic.pandas.alerts import convert_alert_timestamps
 ```python
 convert_timestamps = alerts.pipe(convert_alert_timestamps)
 
-convert_timestamps[[
-    'metadata.created_at.seconds',
-    'taegis_magic.metadata.created_at.seconds',
-    'metadata.inserted_at.seconds',
-    'taegis_magic.metadata.inserted_at.seconds',
-    'metadata.began_at.seconds',
-    'taegis_magic.metadata.began_at.seconds',
-    'metadata.ended_at.seconds',
-    'taegis_magic.metadata.ended_at.seconds',
-]]
+convert_timestamps[
+    [
+        "metadata.created_at.seconds",
+        "taegis_magic.metadata.created_at.seconds",
+        "metadata.inserted_at.seconds",
+        "taegis_magic.metadata.inserted_at.seconds",
+        "metadata.began_at.seconds",
+        "taegis_magic.metadata.began_at.seconds",
+        "metadata.ended_at.seconds",
+        "taegis_magic.metadata.ended_at.seconds",
+    ]
+]
 ```
 
 <table border="1" class="dataframe">  <thead>  <tr style="text-align: right;">  <th></th>  <th>metadata.created_at.seconds</th>  <th>taegis_magic.metadata.created_at.seconds</th>  <th>metadata.inserted_at.seconds</th>  <th>taegis_magic.metadata.inserted_at.seconds</th>  <th>metadata.began_at.seconds</th>  <th>taegis_magic.metadata.began_at.seconds</th>  <th>metadata.ended_at.seconds</th>  <th>taegis_magic.metadata.ended_at.seconds</th>  </tr>  </thead>  <tbody>  <tr>  <th>0</th>  <td>1691694875</td>  <td>2023-08-10T19:14:35Z</td>  <td>1691694878</td>  <td>2023-08-10T19:14:38Z</td>  <td>1691694408</td>  <td>2023-08-10T19:06:48Z</td>  <td>1691694873</td>  <td>2023-08-10T19:14:33Z</td>  </tr>  <tr>  <th>1</th>  <td>1691694874</td>  <td>2023-08-10T19:14:34Z</td>  <td>1691694877</td>  <td>2023-08-10T19:14:37Z</td>  <td>1691680223</td>  <td>2023-08-10T15:10:23Z</td>  <td>1691694868</td>  <td>2023-08-10T19:14:28Z</td>  </tr>  <tr>  <th>2</th>  <td>1691694874</td>  <td>2023-08-10T19:14:34Z</td>  <td>1691694878</td>  <td>2023-08-10T19:14:38Z</td>  <td>1691694871</td>  <td>2023-08-10T19:14:31Z</td>  <td>1691694871</td>  <td>2023-08-10T19:14:31Z</td>  </tr>  <tr>  <th>3</th>  <td>1691694874</td>  <td>2023-08-10T19:14:34Z</td>  <td>1691694877</td>  <td>2023-08-10T19:14:37Z</td>  <td>1691694871</td>  <td>2023-08-10T19:14:31Z</td>  <td>1691694871</td>  <td>2023-08-10T19:14:31Z</td>  </tr>  <tr>  <th>4</th>  <td>1691694874</td>  <td>2023-08-10T19:14:34Z</td>  <td>1691694877</td>  <td>2023-08-10T19:14:37Z</td>  <td>1691694801</td>  <td>2023-08-10T19:13:21Z</td>  <td>1691694869</td>  <td>2023-08-10T19:14:29Z</td>  </tr>  </tbody></table>
@@ -85,14 +87,15 @@ set(with_events.columns).difference(set(alerts.columns))
 This output may differ based on your alert set.
 
 ```python
-{'event_data.alerts_resource_id',
- 'event_data.commandline',
- 'event_data.direction',
- 'event_data.enrichSummary',
- 'event_data.event_time_fidelity',
- 'event_data.event_time_usec',
- 'event_data.event_type',
- ...
+{
+    "event_data.alerts_resource_id",
+    "event_data.commandline",
+    "event_data.direction",
+    "event_data.enrichSummary",
+    "event_data.event_time_fidelity",
+    "event_data.event_time_usec",
+    "event_data.event_type",
+    ...,
 }
 ```
 
@@ -136,7 +139,7 @@ alerts = aggregate_alerts.pipe(
     earliest="-2d",
     latest="-1d",
     limit=50,
-    additional_operators=['investigation_ids IS NULL'],
+    additional_operators=["investigation_ids IS NULL"],
 )
 ```
 
@@ -159,12 +162,13 @@ set(tpd_alerts.columns).difference(set(alerts.columns))
 ```
 
 ```python
-{'third_party_details.AccountDomain',
- 'third_party_details.AccountName',
- 'third_party_details.AccountObjectId',
- 'third_party_details.AccountSid',
- 'third_party_details.AlertId',
- ...
+{
+    "third_party_details.AccountDomain",
+    "third_party_details.AccountName",
+    "third_party_details.AccountObjectId",
+    "third_party_details.AccountSid",
+    "third_party_details.AlertId",
+    ...,
 }
 ```
 
@@ -181,7 +185,9 @@ from taegis_magic.pandas.alerts import severity_rounded_and_category
 ```python
 transformed_alerts = alerts.pipe(severity_rounded_and_category)
 
-transformed_alerts[["metadata.severity", "taegis_magic.severity", "taegis_magic.severity_category"]]
+transformed_alerts[
+    ["metadata.severity", "taegis_magic.severity", "taegis_magic.severity_category"]
+]
 ```
 
 <table border="1" class="dataframe">  <thead>    <tr style="text-align: right;">      <th></th>      <th>metadata.severity</th>      <th>taegis_magic.severity</th>      <th>taegis_magic.severity_category</th>    </tr>  </thead>  <tbody>    <tr>      <th>0</th>      <td>0.1</td>      <td>0.1</td>      <td>Informational</td>    </tr>    <tr>      <th>1</th>      <td>0.2</td>      <td>0.2</td>      <td>Low</td>    </tr>    <tr>      <th>2</th>      <td>0.5</td>      <td>0.5</td>      <td>Medium</td>    </tr>    <tr>      <th>3</th>      <td>0.4</td>      <td>0.4</td>      <td>Medium</td>    </tr>    <tr>      <th>4</th>      <td>0.2</td>      <td>0.2</td>      <td>Low</td>    </tr>  </tbody></table>
@@ -196,7 +202,12 @@ from taegis_sdk_python.services.alerts.types import ResolutionStatus
 ```
 
 ```python
-alerts.pipe(provide_feedback, environment="charlie", status=ResolutionStatus.FALSE_POSITIVE, reason="my resolution reason")
+alerts.pipe(
+    provide_feedback,
+    environment="charlie",
+    status=ResolutionStatus.FALSE_POSITIVE,
+    reason="my resolution reason",
+)
 ```
 
 ### Pretty Detector Names

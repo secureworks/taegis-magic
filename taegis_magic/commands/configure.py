@@ -1,16 +1,15 @@
 """Magics Configuration tool."""
 
 import logging
-from configparser import SectionProxy
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from dataclasses_json import dataclass_json
 from taegis_sdk_python.config import get_config, write_config, write_to_config
 from taegis_sdk_python.middlewares.retry._default import SECTION as RETRY_SECTION
-from typing_extensions import Annotated
 
 from taegis_magic.core.log import (
     TRACE_LOG_LEVEL,
@@ -118,7 +117,6 @@ class MiddleswareAvailable(str, Enum):
 
 
 class DisableReturnDisplay(str, Enum):
-
     off = "off"
     all = "all"
     on_empty = "on_empty"
@@ -265,7 +263,7 @@ def use_universal_auth(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(use_universal_authentication=value.value)],
+        raw_results=[{"use_universal_authentication": value.value}],
     )
     return results
 
@@ -287,7 +285,7 @@ def add_regions(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(name=name, url=url)],
+        raw_results=[{"name": name, "url": url}],
     )
     return results
 
@@ -306,7 +304,7 @@ def remove_regions(name: str):
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(name=name)],
+        raw_results=[{"name": name}],
     )
     return results
 
@@ -322,10 +320,10 @@ def list_regions():
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                name=name,
-                url=url,
-            )
+            {
+                "name": name,
+                "url": url,
+            }
             for name, url in config[REGIONS_SECTION].items()
         ],
     )
@@ -346,7 +344,7 @@ def queries_track(status: QueriesTrack = QueriesTrack.no):
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(status=status.value)],
+        raw_results=[{"status": status.value}],
     )
     return results
 
@@ -365,7 +363,7 @@ def queries_cache(status: QueriesTrack = QueriesTrack.no):
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(status=status.value)],
+        raw_results=[{"status": status.value}],
     )
     return results
 
@@ -381,10 +379,10 @@ def queries_list():
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                name=name,
-                value=value,
-            )
+            {
+                "name": name,
+                "value": value,
+            }
             for name, value in config[QUERIES_SECTION].items()
         ],
     )
@@ -412,9 +410,10 @@ def callername(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(callername=name)],
+        raw_results=[{"callername": name}],
     )
     return results
+
 
 @queries.command(name="querysource")
 @tracing
@@ -437,7 +436,7 @@ def querysource(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(querysource=name)],
+        raw_results=[{"querysource": name}],
     )
     return results
 
@@ -460,7 +459,7 @@ def queries_disable_return_display(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(status=status.value)],
+        raw_results=[{"status": status.value}],
     )
     return results
 
@@ -475,10 +474,10 @@ def logging_defaults(
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                deprecated=True,
-                message="This command is deprecated and does nothing. Please use `configure logging levels` instead.",
-            )
+            {
+                "deprecated": True,
+                "message": "This command is deprecated and does nothing. Please use `configure logging levels` instead.",
+            }
         ],
     )
     return results
@@ -502,13 +501,13 @@ def list_current_config():
 @tracing
 def logging_levels(
     magic_log_level: Annotated[
-        MagicLoggerLevel,
+        MagicLoggerLevel | None,
         typer.Option(
             help="Set taegis_magic logger level (trace/debug/info/warning/error).",
         ),
     ] = None,
     sdk_log_level: Annotated[
-        SdkLoggerLevel,
+        SdkLoggerLevel | None,
         typer.Option(
             help="Set taegis_sdk_python logger level (debug/info/warning/error).",
         ),
@@ -526,7 +525,6 @@ def logging_levels(
         lvl = config[LOGGING_SECTION][SDK_LOG_LEVEL_KEY]
         sdk_log_level = SdkLoggerLevel[lvl] if lvl else SdkLoggerLevel.warning
 
-    
     config[LOGGING_SECTION][MAGIC_LOG_LEVEL_KEY] = magic_log_level.value
     config[LOGGING_SECTION][SDK_LOG_LEVEL_KEY] = sdk_log_level.value
     write_config(config)
@@ -566,7 +564,7 @@ def template_path(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(path=str(path))],
+        raw_results=[{"path": str(path)}],
     )
     return results
 
@@ -608,10 +606,10 @@ def middlewares_list():
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                name=name,
-                value=value,
-            )
+            {
+                "name": name,
+                "value": value,
+            }
             for name, value in config[MIDDLEWARES_SECTION].items()
         ],
     )
@@ -636,14 +634,14 @@ def middlewares_retry_max_tries(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(max_tries=max_tries)],
+        raw_results=[{"max_tries": max_tries}],
     )
     return results
 
 
 @middlewares_retry.command("max_time")
 @tracing
-def middlewares_retry_max_tries(
+def middlewares_retry_max_time(
     max_time: Annotated[
         int,
         typer.Argument(
@@ -662,7 +660,7 @@ def middlewares_retry_max_tries(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(max_time=max_time)],
+        raw_results=[{"max_time": max_time}],
     )
     return results
 
@@ -678,10 +676,10 @@ def middlewares_retry_list():
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                name=name,
-                value=value,
-            )
+            {
+                "name": name,
+                "value": value,
+            }
             for name, value in config[RETRY_SECTION].items()
         ],
     )
@@ -714,7 +712,7 @@ def macros_path(
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(resource_path=str(path))],
+        raw_results=[{"resource_path": str(path)}],
     )
     return results
 
@@ -733,7 +731,9 @@ def macros_reset():
         service="configure",
         tenant_id="None",
         region="None",
-        raw_results=[dict(resource_path=str(DEFAULT_MACROS_RESOURCE), status="reset")],
+        raw_results=[
+            {"resource_path": str(DEFAULT_MACROS_RESOURCE), "status": "reset"}
+        ],
     )
     return results
 
@@ -757,13 +757,13 @@ def macros_list():
         tenant_id="None",
         region="None",
         raw_results=[
-            dict(
-                resource_path=source,
-                macros=[
-                    dict(name=name, definition=definition)
+            {
+                "resource_path": source,
+                "macros": [
+                    {"name": name, "definition": definition}
                     for name, definition in macro_defs.items()
                 ],
-            )
+            }
         ],
     )
     return results

@@ -1,7 +1,6 @@
 """Utility functions for use with Pandas."""
 
 import logging
-from typing import List
 
 import pandas as pd
 
@@ -207,7 +206,7 @@ def get_tenant_id(tenant_id):
             tenant_id = tenant_id.replace(replacement_char, "")
         return tenant_id
     else:
-        raise ValueError(f"{tenant_id} is invalid format")
+        raise ValueError(f"{tenant_id} is invalid format")  # noqa: TRY004
 
 
 def chunk_list(lst, n):
@@ -216,7 +215,7 @@ def chunk_list(lst, n):
         yield lst[i : i + n]
 
 
-def coalesce_columns(df: pd.DataFrame, columns: List[str]) -> pd.Series:
+def coalesce_columns(df: pd.DataFrame, columns: list[str]) -> pd.Series:
     """Reduce results to the first result in list of columns."""
     from functools import reduce
 
@@ -226,7 +225,7 @@ def coalesce_columns(df: pd.DataFrame, columns: List[str]) -> pd.Series:
     )
 
 
-def return_valid_column(df: pd.DataFrame, column_list: List[str]) -> pd.Series:
+def return_valid_column(df: pd.DataFrame, column_list: list[str]) -> pd.Series:
     """Takes a dataframe and a list of user defined columns to obtain the first possible valid column.
 
     Parameters
@@ -292,7 +291,7 @@ def drop_duplicates_by_hashables(df: pd.DataFrame) -> pd.DataFrame:
     return df.copy().drop_duplicates(hashable_columns)
 
 
-def groupby(df: pd.DataFrame, columns: List[str]) -> pd.DataFrame:
+def groupby(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     """Validate column list against DataFrame and return a standardized Pandas DataFrame goupby operation.
 
     Parameters
@@ -320,7 +319,7 @@ def groupby(df: pd.DataFrame, columns: List[str]) -> pd.DataFrame:
     )
 
 
-def default_schema_columns(schema: str) -> List[str]:
+def default_schema_columns(schema: str) -> list[str]:
     """Return default Magic columns for a given schema.
 
     Parameters

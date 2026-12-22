@@ -2,7 +2,6 @@
 
 import logging
 from dataclasses import asdict
-from typing import List, Optional
 
 import pandas as pd
 
@@ -16,9 +15,9 @@ log = logging.getLogger(__name__)
 def lookup_users(
     df: pd.DataFrame,
     region: str,
-    tenant_id: Optional[str] = None,
-    user_id_columns: Optional[List[str]] = None,
-    merge_ons: Optional[List[str]] = None,
+    tenant_id: str | None = None,
+    user_id_columns: list[str] | None = None,
+    merge_ons: list[str] | None = None,
 ) -> pd.DataFrame:
     """Look up users and correlate to the input dataframe.
 

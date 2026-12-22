@@ -1,20 +1,19 @@
 """Taegis Magic threat commands."""
 
-import inspect
 import logging
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any
 from urllib.parse import quote
 
 import typer
 from dataclasses_json import dataclass_json
+from taegis_sdk_python.services.threat.types import ThreatParentType
+from taegis_sdk_python.services.threat_publications.types import ThreatPublication
+
 from taegis_magic.core.log import tracing
 from taegis_magic.core.normalizer import TaegisResults, TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
-from typing_extensions import Annotated
-
-from taegis_sdk_python.services.threat.types import ThreatParentType
-from taegis_sdk_python.services.threat_publications.types import ThreatPublication
+from taegis_magic.core.utils import caller_locals
 
 log = logging.getLogger(__name__)
 
@@ -28,10 +27,10 @@ app.add_typer(publications_app, name="publications")
 class ThreatPublicationsNormalizer(TaegisResultsNormalizer):
     """Threat Publications Normalizer."""
 
-    raw_results: List[ThreatPublication] = field(default_factory=list)
+    raw_results: list[ThreatPublication] = field(default_factory=list)
 
     @property
-    def results(self) -> List[Dict[str, Any]]:
+    def results(self) -> list[dict[str, Any]]:
         """Results."""
         service = get_service(environment=self.region)
 
@@ -53,7 +52,7 @@ class ThreatPublicationsNormalizer(TaegisResultsNormalizer):
 @tracing
 def publications_latest(
     size: int,
-    region: Optional[str] = None,
+    region: str | None = None,
 ):
     """
     Retrieve the latest CTU threat publications.
@@ -82,7 +81,7 @@ def publications_latest(
 @tracing
 def publications_search(
     term: str,
-    region: Optional[str] = None,
+    region: str | None = None,
 ):
     """
     Search the CTU threat publications.
@@ -109,13 +108,13 @@ def publications_search(
 @tracing
 def watchlist(
     type_: Annotated[ThreatParentType, typer.Option("--type")],
-    tenant: Annotated[Optional[str], typer.Option()] = None,
-    region: Annotated[Optional[str], typer.Option()] = None,
+    tenant: Annotated[str | None, typer.Option()] = None,
+    region: Annotated[str | None, typer.Option()] = None,
 ):
     """
     Retrieve CTU watchlist by indicator type.
     """
-    arguments = inspect.currentframe().f_locals
+    arguments = caller_locals()
     service = get_service(tenant_id=tenant, environment=region)
     results = service.threat.query.threat_watchlist(type_)
 

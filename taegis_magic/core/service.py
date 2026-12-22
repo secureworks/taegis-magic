@@ -70,10 +70,10 @@ def get_service(*args, **kwargs) -> GraphQLService:
     middlewares = tuple(middlewares)
 
     return GraphQLService(
+        *args,
         environments=environments,
         extra_headers=extra_headers,
         use_universal_authentication=use_universal_authentication,
-        middlewares=middlewares,
-        *args,
+        middlewares=middlewares,  # ty: ignore[invalid-argument-type]
         **kwargs,
     )

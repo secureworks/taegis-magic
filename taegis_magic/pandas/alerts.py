@@ -3,10 +3,9 @@
 import logging
 import re
 import time
-from typing import Dict, List, Optional
+from typing import Any
 
 import pandas as pd
-from numpy import add
 from taegis_sdk_python.services.alerts.types import (
     ResolutionStatus,
     SearchRequestInput,
@@ -18,7 +17,6 @@ from taegis_magic.commands.alerts import (
     AlertsResultsNormalizer,
     alerts_service_search_with_events,
 )
-from taegis_magic.core.normalizer import TaegisResultsNormalizer
 from taegis_magic.core.service import get_service
 from taegis_magic.pandas.utils import chunk_list, coalesce_columns
 
@@ -59,7 +57,7 @@ def convert_alert_timestamps(
             df[f"taegis_magic.{column}"] = pd.to_datetime(
                 df[column], errors="ignore", unit="s"
             ).dt.strftime(format_)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.error(f"Failed to convert timestamp column '{column}': {exc}")
             continue
 
@@ -119,12 +117,12 @@ def inflate_raw_events(df: pd.DataFrame) -> pd.DataFrame:
 
 def get_alerts_from_aggregation(
     df: pd.DataFrame,
-    region: Optional[str] = None,
-    tenant: Optional[str] = None,
+    region: str | None = None,
+    tenant: str | None = None,
     earliest: str = "-7d",
-    latest: Optional[str] = None,
+    latest: str | None = None,
     limit: int = 100,
-    additional_operators: Optional[List[str]] = None,
+    additional_operators: list[str] | None = None,
 ) -> pd.DataFrame:
     """This function takes a DataFrame of aggregate alerts and retrieves
     corresponding non-aggregate data for the same alerts. The main use-case
@@ -228,7 +226,7 @@ def get_alerts_from_aggregation(
                 limit=limit,
             ),
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         log.error(f"Alert search failed: {exc}")
         return pd.DataFrame()
 
@@ -279,7 +277,7 @@ def inflate_third_party_details(df: pd.DataFrame) -> pd.DataFrame:
 
     """
 
-    def third_party_details_to_dict(third_party_details: List[Dict[str, str]]) -> Dict:
+    def third_party_details_to_dict(third_party_details: list[dict[str, Any]]) -> dict:
         parsed_third_party_details = []
         for detail in third_party_details:
             kv_pairs = detail.get("generic", {}).get("generic", {}).get("record", [])
@@ -308,7 +306,7 @@ def inflate_third_party_details(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def severity_rounded_and_category(
-    df: pd.DataFrame, severity_columns: Optional[List[str]] = None
+    df: pd.DataFrame, severity_columns: list[str] | None = None
 ) -> pd.DataFrame:
     """Converts the Taegis alert severity and creates two new taegis_magic. columns.
     One column will convert the severity to a numeric value, and round it to two decimal places.
@@ -423,7 +421,7 @@ def provide_feedback(
 
 
 def normalize_creator_name(
-    df: pd.DataFrame, columns: Optional[List[str]] = None, region: Optional[str] = None
+    df: pd.DataFrame, columns: list[str] | None = None, region: str | None = None
 ) -> pd.DataFrame:
     """
     Normalize creator ids to pretty names.
