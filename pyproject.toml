@@ -8,14 +8,12 @@ dynamic = ["version"]
 description = "Taegis IPython Magics"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [{ name = "Micah Pegman", email = "sdks@secureworks.com" }]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -42,7 +40,6 @@ dependencies = [
     "panel",
     "tabulator",
     "PyYAML>=6.0",
-    "tomli; python_version < '3.11'",
     "tomli_w",
 ]
 
@@ -70,3 +67,10 @@ packages = ["taegis_magic"]
 
 [tool.hatch.build]
 artifacts = ["taegis_magic/resources/*.yaml"]
+
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["*.ipynb"]
+
+[tool.ty.src]
+exclude = ["**/*.ipynb"]

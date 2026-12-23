@@ -49,6 +49,18 @@ $ ls -l
 -rw-r--r-- 1 user group   2458 Jul 16 19:27 test_US1_zzzzz.report.md
 ```
 
+### Dependencies
+
+Notebooks can declare the Python packages they need, and `taegis notebook execute` can build an environment for them.
+
+```bash
+taegis notebook dependencies add test.ipynb "pandas==2.3.3" "tabulate==0.9.0"
+taegis notebook dependencies pin test.ipynb
+taegis notebook execute test.ipynb --temporary-kernel
+```
+
+Find the full guide in [Notebook Dependencies](../jupyter/dependencies.md).
+
 ### Generate Report
 
 Taegis Magic also supplies a means of turning a Jupyter Notebook into a markdown report for use with Investigations Keyfindings.  This functionality is also offered in the notebook itself via the `%generate_report` magic.
